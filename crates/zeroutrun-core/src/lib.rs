@@ -10,6 +10,7 @@ pub mod contact;
 pub mod course;
 pub mod game;
 pub mod keys;
+pub mod orbit;
 pub mod pilot;
 pub mod race;
 pub mod settings;

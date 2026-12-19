@@ -102,6 +102,15 @@ CM0 is in the log** (`music: Synthwave written in N s`). Not done: a key for mus
   as the `model` (it is in `~/.config/opencode/opencode.json`, a local proxy on 127.0.0.1:8787). ZeroTivi's notes say an agent on a
   model via Tor once produced nothing in 14 minutes: short precise instructions, and take the task back if it does not move.
 
+## Video for the Store (owner, 2026-12-19)
+
+- `IMG_2887.MOV` at the root is the owner's phone video (30 s, the device with the external screen). **It carries GPS coordinates and
+  the phone model: never publish it, never commit it** (`*.MOV` is git-ignored). The clean copy for the publication is
+  `dist/ZerOutrun_demo.mp4` (git-ignored too): H.264 + AAC, 1080x1920, 9.8 MB (under the 10 MB of a GitHub comment), no metadata
+  but the encoder. Made with: `ffmpeg -i IMG_2887.MOV -map 0:v:0 -map 0:a:0 -map_metadata -1 -map_chapters -1 -c:v libx264 -preset slow
+  -crf 27 -pix_fmt yuv420p -vf "scale='min(1080,iw)':-2" -c:a aac -b:a 96k -movflags +faststart dist/ZerOutrun_demo.mp4`.
+  The first Store release is reviewed by a human who wants this video in the pull request; publishing is the owner's decision.
+
 ## Review (2026-12-19)
 
 `REVIEW.md`: independent review by an agent (15 findings), with the state of each. The P1 (5 V rail left on when the app is killed
