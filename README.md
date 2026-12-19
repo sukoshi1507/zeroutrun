@@ -5,7 +5,7 @@ hills, the Neon Harbor by night, the Alpine Pass in the snow), through tunnels a
 (MIT); the name is a wink to Sega's *OutRun*.
 
 *En français :* une course arcade au coucher du soleil. **P** gaz, **O** frein, **A/F** direction, **Espace** turbo,
-**Échap** ou **Entrée** pause, **C** garage, **M** son, **R** recommencer.
+**H** aide en démo, **Échap** ou **Entrée** pause, **C** garage, **M** son, **R** recommencer.
 
 ![title](screenshot/title-en.png) ![race](screenshot/race-en.png) ![tunnel](screenshot/tunnel-fr.png)
 
@@ -20,6 +20,7 @@ hills, the Neon Harbor by night, the Alpine Pass in the snow), through tunnels a
 | Enter | start a race; pause and resume during one |
 | Esc | pause; then back to the title; then quit |
 | C | garage (circuit, livery, statistics line) |
+| H (or Fn+H) | the help, shown as a demo (from the title, the garage, the pause or the results): Esc, Enter or H closes it, A / F skip a scene |
 | E | external screen of the display kit on / off (see below) |
 | M | sound on / off |
 | R | restart the race |

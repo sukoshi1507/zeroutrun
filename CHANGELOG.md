@@ -14,6 +14,8 @@
   only part of the slope so that the car is seen to climb and to dive. The record of version 0.1.0 (flat circuit) is dropped.
 - Three circuits, chosen in the garage, each with its own record: Sunset Coast, Neon Harbor (a night city by the water) and Alpine
   Pass (snow and pines), after Sunset Rush. Solar Orbit, the fourth of the original, is not ported.
+- Help as a demo (key H): five scenes cut on the bars of the title piece (the logo, the six cars on a turntable, the controls, the
+  three circuits with their real maps, the credits), on either screen size.
 - Music written on the device by the network of ZeroAIComposer: a Synthwave piece for the title, a new piece in a driving style
   (Chiptune, Game, Phonk, Synthwave, Techno, Funk, Rock) for each race, written during the race before.
 - `--png`, `--bench`, `--autoplay` and `--icon` for screenshots, timing, soak tests and the icon.
