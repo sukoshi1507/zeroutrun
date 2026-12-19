@@ -319,6 +319,7 @@ dependencies = [
  "png",
  "tempfile",
  "zeroaicomposer-core",
+ "zerostack-cardputer3d",
  "zeroutrun-core",
  "zeroutrun-ext",
  "zeroutrun-ui",
@@ -343,6 +344,7 @@ dependencies = [
 name = "zeroutrun-ui"
 version = "0.1.0"
 dependencies = [
+ "zerostack-cardputer3d",
  "zeroutrun-core",
 ]
 

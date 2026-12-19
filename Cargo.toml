@@ -15,6 +15,11 @@ elidable_lifetime_names = "warn"
 needless_pass_by_value = "warn"
 unchecked_time_subtraction = "warn"
 
+[workspace.dependencies]
+# starfield, copper bars, timeline, tunnel, tesseract... of the ZeroStack family; pinned by commit (tag v0.3.0): a tag can move, a
+# commit cannot
+zerostack-cardputer3d = { git = "https://github.com/sukoshi1507/zerostack-cardputer3d", rev = "fc0c72d3a9fea25af8796290022ae689b77675ac" }
+
 [profile.release]
 # Small static binary for the device: link-time optimisation and no symbols.
 lto = true

@@ -31,9 +31,18 @@ pub enum ExtNote {
     Back,
 }
 
+/// The help is open: where its demo is, in seconds from the start of the music, and the tempo of that music.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct HelpAt {
+    pub t: f32,
+    pub bpm: f32,
+}
+
 /// What the HUD needs besides the game: the language and the measures of the frame rate.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Info {
+    /// The help demo takes the whole picture.
+    pub help: Option<HelpAt>,
     /// The game is drawn for the external screen: the gauges are not on the road, they are on the dash of the built-in screen.
     pub external: bool,
     pub ext: ExtNote,

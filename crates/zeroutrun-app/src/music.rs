@@ -26,6 +26,8 @@ pub struct Track {
     pub id: u32,
     pub pcm: Arc<Vec<i16>>,
     pub at: Arc<AtomicUsize>,
+    /// Tempo of the piece, in beats a minute: the help demo cuts its scenes on the bars of the title piece.
+    pub bpm: f32,
 }
 
 /// Lays the echo that rings after a piece over its beginning, so that it loops without a hole.
@@ -40,16 +42,16 @@ fn looped(mut pcm: Vec<i16>, tail: usize) -> Vec<i16> {
     pcm
 }
 
-/// A whole piece of the engine in `style`: the sound of one loop. The same seed, the same piece.
-pub fn compose(style: usize, seed: u64) -> Vec<i16> {
+/// A whole piece of the engine in `style`: the sound of one loop and its tempo. The same seed, the same piece.
+pub fn compose(style: usize, seed: u64) -> (Vec<i16>, f32) {
     let settings =
         Settings { style: (style % ALL_STYLE_NAMES.len()) as u8, form: Form::Long, band: true, sound: Timbre::Fm, ..Settings::default() };
     let piece = song::compose(&settings, seed);
-    looped(synth::render(&piece, 3), sound::TAIL)
+    (looped(synth::render(&piece, 3), sound::TAIL), f32::from(piece.bpm))
 }
 
 /// The engine that writes a piece; [`compose`], or another in the tests.
-pub type Engine = fn(usize, u64) -> Vec<i16>;
+pub type Engine = fn(usize, u64) -> (Vec<i16>, f32);
 
 #[derive(Debug)]
 enum Kind {
@@ -78,11 +80,11 @@ fn worker(orders: &Receiver<Order>, done: &Sender<Done>, engine: Engine) {
     while let Ok(o) = orders.recv() {
         let started = Instant::now();
         // the engine is a big piece of code on a seed from the clock: if it fails, the game keeps what it has
-        let Ok(pcm) = std::panic::catch_unwind(|| engine(o.style, o.seed)) else { continue };
+        let Ok((pcm, bpm)) = std::panic::catch_unwind(|| engine(o.style, o.seed)) else { continue };
         if pcm.is_empty() {
             continue;
         }
-        let track = Track { id: o.id, pcm: Arc::new(pcm), at: Arc::new(AtomicUsize::new(0)) };
+        let track = Track { id: o.id, pcm: Arc::new(pcm), at: Arc::new(AtomicUsize::new(0)), bpm };
         if done.send(Done { kind: o.kind, track, style: o.style, took: started.elapsed() }).is_err() {
             return;
         }
@@ -154,6 +156,20 @@ impl Jukebox {
         std::mem::take(&mut self.notes)
     }
 
+    /// The piece of the title, once written: the help demo is cut on its bars.
+    pub fn title_track(&self) -> Option<&Track> {
+        self.title.as_ref()
+    }
+
+    /// The piece to be heard in `mode`, if any is ready; the help always plays the piece of the title. Call every step.
+    pub fn track_for(&mut self, mode: Mode, help: bool) -> Option<&Track> {
+        if help {
+            let _ = self.track(mode);
+            return self.title.as_ref();
+        }
+        self.track(mode)
+    }
+
     /// The piece to be heard in `mode`, if any is ready. Call every step.
     pub fn track(&mut self, mode: Mode) -> Option<&Track> {
         while let Ok(d) = self.done.try_recv() {
@@ -193,11 +209,11 @@ mod tests {
     use super::*;
 
     /// A piece whose first sample says which style it is, so that a test can tell what was asked.
-    fn fake(style: usize, seed: u64) -> Vec<i16> {
+    fn fake(style: usize, seed: u64) -> (Vec<i16>, f32) {
         let mut v = vec![0i16; 100];
         v[0] = style as i16 + 1;
         v[1] = (seed % 1000) as i16;
-        v
+        (v, 100.0 + style as f32)
     }
 
     fn wait_for(j: &mut Jukebox, mode: Mode, mut ok: impl FnMut(Option<&Track>) -> bool) -> bool {
@@ -248,8 +264,20 @@ mod tests {
     }
 
     #[test]
+    fn the_help_plays_the_title_piece_whatever_the_mode_and_it_has_a_tempo() {
+        let mut j = Jukebox::with_engine(1, fake);
+        assert!(wait_for(&mut j, Mode::Title, |t| t.is_some()));
+        assert!(wait_for(&mut j, Mode::Staging, |t| t.is_some_and(|t| t.id != 1)));
+        assert_ne!(j.track_for(Mode::Paused, false).unwrap().id, 1);
+        let help = j.track_for(Mode::Paused, true).unwrap();
+        assert_eq!(help.id, 1);
+        assert!((help.bpm - (100.0 + TITLE_STYLE as f32)).abs() < 1e-3);
+        assert_eq!(j.title_track().unwrap().id, 1);
+    }
+
+    #[test]
     fn until_a_piece_is_ready_nothing_is_heard() {
-        fn slow(style: usize, seed: u64) -> Vec<i16> {
+        fn slow(style: usize, seed: u64) -> (Vec<i16>, f32) {
             std::thread::sleep(Duration::from_millis(300));
             fake(style, seed)
         }
@@ -260,7 +288,7 @@ mod tests {
 
     #[test]
     fn an_engine_that_fails_leaves_the_game_without_music_and_alive() {
-        fn broken(_: usize, _: u64) -> Vec<i16> {
+        fn broken(_: usize, _: u64) -> (Vec<i16>, f32) {
             panic!("the engine broke");
         }
         let mut j = Jukebox::with_engine(3, broken);
@@ -295,9 +323,10 @@ mod tests {
     #[test]
     #[ignore = "writes a real piece: slow in a debug build"]
     fn the_real_engine_writes_a_piece_of_sound() {
-        let pcm = compose(TITLE_STYLE, TITLE_SEED);
+        let (pcm, bpm) = compose(TITLE_STYLE, TITLE_SEED);
         assert!(pcm.len() > 22_050 * 10, "{} samples", pcm.len());
         assert!(pcm.iter().any(|&s| s.abs() > 1000));
-        assert_eq!(compose(TITLE_STYLE, TITLE_SEED), pcm, "the same seed, the same piece");
+        assert!((60.0..=200.0).contains(&bpm), "{bpm}");
+        assert_eq!(compose(TITLE_STYLE, TITLE_SEED), (pcm, bpm), "the same seed, the same piece and tempo");
     }
 }

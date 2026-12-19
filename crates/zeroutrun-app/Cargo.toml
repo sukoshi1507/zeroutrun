@@ -16,6 +16,7 @@ png = "0.17"
 zeroutrun-core = { path = "../zeroutrun-core" }
 zeroutrun-ui = { path = "../zeroutrun-ui" }
 zeroutrun-ext = { path = "../zeroutrun-ext" }
+zerostack-cardputer3d.workspace = true
 # the music engine of ZeroAIComposer (MIT, same author): its release 0.9.1, pinned by commit (a tag can move, a commit cannot)
 zeroaicomposer-core = { git = "https://github.com/sukoshi1507/zeroaicomposer", rev = "ff0edd95fa6889337b52fee7ed27e35abfcef007" }
 

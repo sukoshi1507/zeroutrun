@@ -5,3 +5,8 @@ allow = ["MIT", "Apache-2.0", "BSD-2-Clause", "Zlib", "0BSD", "Unicode-3.0"]
 [sources]
 unknown-registry = "deny"
 unknown-git = "deny"
+# the two crates of the family that are taken from git, pinned by commit in Cargo.toml
+allow-git = [
+    "https://github.com/sukoshi1507/zerostack-cardputer3d",
+    "https://github.com/sukoshi1507/zeroaicomposer",
+]

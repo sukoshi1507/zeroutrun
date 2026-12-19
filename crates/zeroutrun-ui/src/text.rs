@@ -206,6 +206,7 @@ pub struct Words {
     pub dash_rank: &'static str,
     pub dash_speed: &'static str,
     pub dash_boost: &'static str,
+    pub help_bar: &'static str,
 }
 
 static EN: Words = Words {
@@ -258,6 +259,7 @@ static EN: Words = Words {
     dash_rank: "RANK",
     dash_speed: "KM/H",
     dash_boost: "BOOST",
+    help_bar: "ESC H CLOSE   A F SCENE",
 };
 
 static FR: Words = Words {
@@ -310,6 +312,7 @@ static FR: Words = Words {
     dash_rank: "PLACE",
     dash_speed: "KM/H",
     dash_boost: "TURBO",
+    help_bar: "ECHAP H FERMER   A F SCENE",
 };
 
 impl Lang {

@@ -8,6 +8,7 @@ description = "Software renderer of ZerOutrun: a 16-bit frame of any size, the r
 
 [dependencies]
 zeroutrun-core = { path = "../zeroutrun-core" }
+zerostack-cardputer3d.workspace = true
 
 [lints]
 workspace = true

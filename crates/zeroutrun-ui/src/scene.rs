@@ -112,6 +112,15 @@ pub fn render_world(f: &mut Frame, game: &Game) {
 
 /// Draws the whole picture on `f`, whatever its size.
 pub fn render(f: &mut Frame, game: &Game, info: Info) {
+    if let Some(h) = info.help {
+        crate::help::render(f, game, info.lang, h.t, h.bpm);
+        // the keys that close the help and change its scene, in the strip at the bottom that the demo leaves free
+        let w = info.lang.words();
+        let y = f.h - 11;
+        f.rect(0, y, f.w, 11, 0);
+        crate::text::centered(f, f.w / 2, y + 2, w.help_bar, crate::gfx::SNOW, 1);
+        return;
+    }
     render_world(f, game);
     hud::overlay(f, game, info);
 }

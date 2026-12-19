@@ -563,7 +563,7 @@ mod tests {
     }
 
     fn track(id: u32, level: i16, len: usize) -> Track {
-        Track { id, pcm: Arc::new(vec![level; len]), at: Arc::new(std::sync::atomic::AtomicUsize::new(0)) }
+        Track { id, pcm: Arc::new(vec![level; len]), at: Arc::new(std::sync::atomic::AtomicUsize::new(0)), bpm: 120.0 }
     }
 
     #[test]

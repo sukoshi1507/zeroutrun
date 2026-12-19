@@ -93,6 +93,15 @@ our mixer); the title has a fixed Synthwave piece, each race a random style of `
 `audio.rs` mixes the piece (gain 5/10, fade 0.2 s) with the engine and the effects. On a PC a piece takes 0.3 s; **the time on the
 CM0 is in the log** (`music: Synthwave written in N s`). Not done: a key for music alone, a style chosen by the player.
 
+## Helpers (owner, 2026-12-19)
+
+- Agents (the `subagent` tool, type `general`) did the backdrops of the harbour and the pass, the road of both, and the help demo.
+  Rule: **always check their work** (fmt, clippy `-D warnings`, tests, look at the pictures, byte-for-byte check of the coast with
+  `/tmp/baseline-coast/check.sh` while it exists). Give each a file of its own, so that two agents never edit one file.
+- For the next agents the owner wants the model **DeepSeek V4.1 Flash, provider "Onion (Tor)"**: pass `onion/opencode/deepseek-v4.1-flash-free`
+  as the `model` (it is in `~/.config/opencode/opencode.json`, a local proxy on 127.0.0.1:8787). ZeroTivi's notes say an agent on a
+  model via Tor once produced nothing in 14 minutes: short precise instructions, and take the task back if it does not move.
+
 ## To do (agreed with the owner)
 
 1. Tried on the device: built-in screen and external screen (above). Left to try: SIGTERM with the panel on, the sound level.

@@ -2,7 +2,7 @@
 //! ZerOutrun: a coastal road race for the CardputerZero.
 //!
 //!   zeroutrun [--lang fr|en]
-//!   zeroutrun --png OUT.png [--scene NAME] [--at SECONDS] [--size WxH] [--lang fr|en] [--view dash|external] [--dist METRES] [--course coast|harbor|alpine]
+//!   zeroutrun --png OUT.png [--scene NAME] [--at SECONDS] [--size WxH] [--lang fr|en] [--view dash|external] [--dist METRES] [--help-at SECONDS [--bpm BPM]] [--course coast|harbor|alpine]
 //!   zeroutrun --bench [--size WxH] [--course coast|harbor|alpine]
 //!   zeroutrun --autoplay
 //!   zeroutrun --icon OUT.png [--small]
@@ -17,6 +17,7 @@ mod ext;
 mod fb;
 #[allow(dead_code)] // the family copy: the same file in every app
 mod gh0st;
+mod helpdemo;
 #[allow(dead_code)] // the family copy: the same file in every app
 mod input;
 mod keymap;
@@ -156,7 +157,12 @@ fn main() {
         }
         let (w, h) = size(&args);
         let mut frame = Frame::new(w, h);
-        let info = Info { lang, fps: 30, draw_us: 4200, ..Info::default() };
+        // `--help-at SECONDS` draws the help demo at that time of the music (`--bpm` sets its tempo, 120 by default)
+        let help = arg_value(&args, "--help-at").and_then(|t| t.parse().ok()).map(|t| zeroutrun_ui::HelpAt {
+            t,
+            bpm: arg_value(&args, "--bpm").and_then(|b| b.parse().ok()).unwrap_or(helpdemo::DEFAULT_BPM),
+        });
+        let info = Info { lang, fps: 30, draw_us: 4200, help, ..Info::default() };
         match arg_value(&args, "--view").as_deref() {
             // the built-in screen while the game is on the external one
             Some("dash") => scene::render_dash(&mut frame, &game, info),
@@ -246,6 +252,8 @@ fn run(lang: Lang, autoplay: bool) {
     let mut bytes = Vec::new();
     let mut keys = keymap::Input::default();
     let mut jukebox = music::Jukebox::start(random_seed());
+    let mut help = helpdemo::HelpDemo::default();
+    let mut last_loop = Instant::now();
     let mut sound = audio::Output::with_error_file(log_path().map(|p| p.with_file_name("player.err")));
     let mut stats = stats::Stats::default();
     let mut router = ();
@@ -258,6 +266,12 @@ fn run(lang: Lang, autoplay: bool) {
     let mut reported = (0u32, 0u32);
     while !quit && !gh0st::quit_requested() {
         let now = Instant::now();
+        // a long stall (the shell froze the app) is not replayed by the demo
+        let dt = now.duration_since(last_loop).as_secs_f32().min(0.25);
+        last_loop = now;
+        if !shell.behind {
+            help.tick(dt);
+        }
         match shell.follow(now, &mut keypads, &mut router, input::Keypad::discover) {
             Some(gh0st::Change::Pause) => {
                 sound.silence();
@@ -290,6 +304,23 @@ fn run(lang: Lang, autoplay: bool) {
                             _ => {}
                         }
                     }
+                    continue;
+                }
+                // the help demo takes the keys while it is open: it closes, skips scenes, and lets the sound be muted
+                if help.is_open() {
+                    if ev.pressed {
+                        match ev.key {
+                            input::Key::Esc | input::Key::Enter | input::Key::Help | input::Key::Char('h' | 'H') => help.close(),
+                            input::Key::Left | input::Key::Char('a' | 'A' | ',') => help.jump(-1, jukebox.title_track()),
+                            input::Key::Right | input::Key::Char('f' | 'F' | '/') => help.jump(1, jukebox.title_track()),
+                            input::Key::Char('m' | 'M') => keys.on_event(ev),
+                            _ => {}
+                        }
+                    }
+                    continue;
+                }
+                if ev.pressed && matches!(ev.key, input::Key::Help | input::Key::Char('h' | 'H')) && helpdemo::may_open(game.race.mode) {
+                    help.open(jukebox.title_track());
                     continue;
                 }
                 if ev.pressed && matches!(ev.key, input::Key::Char('e' | 'E')) {
@@ -339,7 +370,7 @@ fn run(lang: Lang, autoplay: bool) {
                     boost: r.boost,
                     grass: racing && r.side.abs() > 1.0,
                 };
-                sound.update(now, &cues, drive, jukebox.track(game.race.mode));
+                sound.update(now, &cues, drive, jukebox.track_for(game.race.mode, help.is_open()));
                 if game.take_save() {
                     if let Some(path) = &settings_file {
                         if let Err(e) = game.settings.save(path) {
@@ -349,9 +380,16 @@ fn run(lang: Lang, autoplay: bool) {
                 }
             }
             // the picture stands still in the pause and on the results: draw it when something happened, else now and then
-            let slow = matches!(game.race.mode, Mode::Paused | Mode::Results);
+            let slow = matches!(game.race.mode, Mode::Paused | Mode::Results) && !help.is_open();
             let on_ext = external.is_on();
-            let info = Info { lang, fps: stats.fps, draw_us: stats.mean_draw_us, external: on_ext, ext: note_of(&external, now) };
+            let info = Info {
+                lang,
+                fps: stats.fps,
+                draw_us: stats.mean_draw_us,
+                external: on_ext,
+                ext: note_of(&external, now),
+                help: help.at(jukebox.title_track()),
+            };
             if now >= next_frame || dirty {
                 let at = Instant::now();
                 if on_ext {
@@ -382,7 +420,7 @@ fn run(lang: Lang, autoplay: bool) {
                 next_dash = now + DASH_EVERY;
             }
             dirty = false;
-            shell.link.awake(game.race.mode == Mode::Racing);
+            shell.link.awake(game.race.mode == Mode::Racing || help.is_open());
         }
         for note in jukebox.take_notes().into_iter().chain(sound.take_notes()) {
             log.line(&note);

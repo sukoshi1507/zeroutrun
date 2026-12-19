@@ -8,6 +8,7 @@ pub mod car;
 pub mod dash;
 pub mod frame;
 pub mod gfx;
+pub mod help;
 pub mod hud;
 pub mod pose;
 pub mod road;
@@ -18,5 +19,5 @@ pub mod sky;
 pub mod text;
 
 pub use frame::{rgb, Color, Frame};
-pub use hud::{ExtNote, Info};
+pub use hud::{ExtNote, HelpAt, Info};
 pub use text::Lang;
