@@ -1,0 +1,53 @@
+{
+  "app_name": "ZerOutrun",
+  "package_name": "zeroutrun",
+  "version": "0.1.0",
+  "description": "A coastal road race at sunset for the CardputerZero",
+  "store": {
+    "summary": "Three laps of the Sunset Coast against five rivals, in a software 3D engine",
+    "description": "An arcade race in the spirit of the great ones: three laps of the Sunset Coast against five rivals, with a tunnel under the cliffs, a viaduct, a boost gauge, a best time that is kept and six liveries.\n\nA port in Rust of Sunset Rush by gogoag (MIT), drawn by a software renderer: the road is real 3D, with no GPU. Statically linked, no network.\n\nP gas, O brake, A/F steer, Space boost, Enter or Esc pause, C garage, M mute, R restart. The interface is in French and English.",
+    "categories": [
+      "Games"
+    ],
+    "screenshots": [
+      "screenshot/title-en.png",
+      "screenshot/race-en.png",
+      "screenshot/tunnel-fr.png",
+      "screenshot/garage-en.png",
+      "screenshot/paused-fr.png",
+      "screenshot/results-en.png"
+    ],
+    "icon": "packaging/icon.png",
+    "license": "MIT",
+    "source_repo": "https://github.com/sukoshi1507/zeroutrun",
+    "author": {
+      "github": "sukoshi1507",
+      "display_name": "sukoshi1507"
+    },
+    "share_code": "ZOUT",
+    "permissions": {
+      "camera": false,
+      "microphone": false,
+      "imu": false,
+      "network": false,
+      "additional_hardware": false,
+      "background_service": false,
+      "external_display": true
+    },
+    "locales": {
+      "fr": {
+        "title": "ZerOutrun",
+        "summary": "Trois tours de la côte au coucher du soleil face à cinq rivaux, en 3D logicielle"
+      },
+      "ja": {
+        "title": "ZerOutrun",
+        "summary": "夕暮れの海岸を5台のライバルと3周するレース"
+      },
+      "zh-CN": {
+        "title": "ZerOutrun",
+        "summary": "在日落海岸与五名对手竞速三圈"
+      }
+    }
+  },
+  "bin_name": "zeroutrun"
+}

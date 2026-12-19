@@ -1,0 +1,24 @@
+[package]
+name = "zeroutrun-app"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "ZerOutrun for the CardputerZero: framebuffer, keyboard, Gh0st OS shell, sound and the main loop"
+
+[[bin]]
+name = "zeroutrun"
+path = "src/main.rs"
+
+[dependencies]
+libc = "0.2"
+png = "0.17"
+zeroutrun-core = { path = "../zeroutrun-core" }
+zeroutrun-ui = { path = "../zeroutrun-ui" }
+zeroutrun-ext = { path = "../zeroutrun-ext" }
+
+[dev-dependencies]
+tempfile = "3"
+
+[lints]
+workspace = true

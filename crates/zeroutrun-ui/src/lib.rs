@@ -1,0 +1,20 @@
+// SPDX-License-Identifier: MIT
+//! The picture of ZerOutrun: a software renderer on a 16-bit frame of any size.
+//!
+//! `scene::render` draws the whole picture (sky, road, cars, overlay) on a [`Frame`]; the frame is then written to a screen.
+//! The code is a port of Sunset Rush by gogoag (MIT), see `THIRD_PARTY.md`.
+
+pub mod car;
+pub mod dash;
+pub mod frame;
+pub mod gfx;
+pub mod hud;
+pub mod pose;
+pub mod road;
+pub mod scene;
+pub mod sky;
+pub mod text;
+
+pub use frame::{rgb, Color, Frame};
+pub use hud::{ExtNote, Info};
+pub use text::Lang;

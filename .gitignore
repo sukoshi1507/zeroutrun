@@ -1,0 +1,11 @@
+target/
+dist/
+*.deb
+*.MOV
+*.mov
+*.mp4
+*.HEIC
+*.heic
+*.ppm
+.env
+__pycache__/

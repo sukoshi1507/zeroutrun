@@ -1,0 +1,88 @@
+# ZerOutrun - working notes (created 2026-12-19)
+
+A port in Rust of the Sunset Coast circuit of Sunset Rush (gogoag, MIT, https://github.com/gogoag/sunset_rush) for the
+CardputerZero. Read `../NOTES-2026-12-19.md` first (platform, family conventions), and `../ECRAN-EXTERNE-2026-12-19.md` for
+the external screen. The name is a wink to Sega's OutRun: no code, picture, sound or name of that game is used.
+
+## Layout
+
+- `crates/zeroutrun-core`: `track` (the circuit and its formulas), `race` (state and one 10 ms step), `contact` (cars touching),
+  `game` (modes, the fixed clock, garage, cues), `settings` (the file), `keys`, `pilot` (a driver for tests, demos, benchmarks).
+- `crates/zeroutrun-ui`: `frame` (RGB565 frame and the fixed-point triangle rasteriser), `gfx` (3D faces, near-plane clip),
+  `pose` (chase camera, road sections), `sky`, `road` (tarmac, rails, viaduct, tunnel, cliffs, palms), `car`, `hud` (title,
+  garage, HUD, pause, results), `dash` (built-in screen in external mode: map, instruments), `text` (5x7 font, French and English), `scene` (one picture).
+- `crates/zeroutrun-ext`: the external panel (`panel`, `power`, `hardware` copied from ZeroTivi; 5 s cool-down of the 5 V rail).
+- `crates/zeroutrun-app`: `main` (loop), `fb`, `input`/`gh0st` (family copies, do not edit), `keymap`, `audio`, `stats`, `log`,
+  `demo` (deterministic scenes), `screenshot`, `ext` (switch to the external screen: worker thread, confirmation, one picture in flight).
+
+## Commands
+
+```sh
+cargo test --release
+cargo fmt --all && cargo clippy --all-targets --locked -- -D warnings
+packaging/check-version.sh               # Cargo.toml, app-builder.json and CHANGELOG.md agree
+packaging/build-deb.sh                   # dist/ZerOutrun_<version>_rev1_arm64.deb
+cargo run --release -p zeroutrun-app -- --png out.png --scene race --lang fr    # no device
+cargo run --release -p zeroutrun-app -- --bench --size 320x240
+```
+
+Soak test of the real loop on a PC, with a plain file for the framebuffer:
+`touch /tmp/fb; ZEROUTRUN_FB_FILE=/tmp/fb XDG_DATA_HOME=/tmp/d zeroutrun --autoplay`, then read `/tmp/d/zeroutrun/zeroutrun.log`.
+
+## Rules
+
+- **Never commit the device's network address**, a password or personal data. Ask the user for the address.
+- An app must be started by the launcher (install the `.deb`): from `ssh` it shares the screen and the keyboard with Gh0st OS.
+- Check a display change **on the device with the user looking**, and write down what they saw. A green test proves nothing
+  about the panel.
+- Publishing (`czdev publish`, tags, releases, `git push`) only on the user's explicit decision.
+- Credit Sunset Rush in `THIRD_PARTY.md` (its MIT licence text is there: keep it).
+
+## Design decisions
+
+- **Fixed 10 ms step** (as the original); a stall longer than 240 ms is dropped, not replayed (SIGSTOP by the shell).
+- **The renderer knows no screen size.** The lens scales with the width (the field of view stays that of the 240x135 original),
+  the picture is anchored at the bottom, the HUD hangs on the edges. 320x240 (external screen) is tested; see below.
+- **Only the rows that changed** go to the framebuffer. The panel is on a SPI bus.
+- **Own 5x7 font**, no Noto: nothing to load, nothing to allocate. Hence French and English only (no accents, no Japanese or
+  Chinese): a decision to revisit if the family rule (four languages) is wanted here.
+- **Sound** is a thread writing blocks 60 ms ahead of the clock to `pw-cat` (else `aplay`), as in ZeroFlipper. The engine is
+  synthesised from the speed; the effects are the original's phrases. The player is started when there is something to hear.
+- Level of detail: only the lowest (the original's LITE) is ported. The original's HIGH, RAY FX and SHADER levels need a
+  colour-mask post-processing of the whole frame; they are not ported.
+
+## State (2026-12-19)
+
+- Written and tested on a PC: 93 tests, `clippy -D warnings`, `fmt`. Drawing a picture takes ~0.2 ms on a PC (budget 33 ms).
+  The real loop was run with a file as framebuffer: 30 pictures a second, 1 to 2 % CPU, exits in 12 ms on SIGTERM, no
+  player left behind.
+- Run on the device (rev1 to rev4): the built-in screen, the keyboard, the sound (`pacat`, since rev3), 30 fps at 7 % CPU.
+  The owner has asked for the layout A/F steer, O brake, P gas (done in rev3).
+
+## External screen (2026-12-19)
+
+- Key **E**; settings `output=external|internal` and `ext_confirmed`. The game is rendered at 320x240 with `Info.external` (no
+  gauges on the road, blind-spot arrows kept); the built-in screen shows `dash` at 10 Hz (the SPI bus is shared).
+- Direct mode only (no service, no socket): the sandbox leaves SPI, GPIO and the 5 V file to the user's groups.
+- Tested on a PC with `ZEROUTRUN_EXT_FILE=<file>` (a file in place of the panel) and `ZEROUTRUN_MIN_OFF_MS=0`: 30 pictures a
+  second, none dropped.
+- **Tried on the device by the owner, 2026-12-19 (rev4, with the kit plugged in): "ça fonctionne".** Log over a race and the
+  results: 30.0 fps, draw 1.4 ms, `external: 150 sent, 0 to 1 dropped` every 5 s; the results screen goes to 4 fps on purpose.
+  Not said: whether the confirmation question was seen the first time (`ext_confirmed=1` is saved, so it was answered yes), how
+  smooth it looked, the dash at 10 Hz. Not tried: quitting with Esc held 3 s (SIGTERM) with the panel on, a quick E E E, the
+  kit unplugged, ScreenExpansionKit running at the same time.
+
+## Music (owner, 2026-12-19)
+
+The owner's network is that of ZeroAIComposer (`zeroaicomposer-core`, MIT). `/home/sukoshi/Documents/githubsuko/Synthesis-src/composer`
+is a copy of it (see its `ORIGIN.md`) inside Synthesis, **which is AGPL-3.0**: depend on the MIT upstream crate (git, pinned
+`rev`), never copy code from the rest of Synthesis. Plan: a tune per style for the title and the race, with the engine on top.
+
+## To do (agreed with the owner)
+
+1. Tried on the device: built-in screen and external screen (above). Left to try: SIGTERM with the panel on, the sound level.
+2. Garage: the owner would like the choices without Fn (letters already work: A/F value, O/P row; arrows need Fn).
+3. **Demoscene look and a help in the form of a demo**, with the modelled cars (`car::draw`); to do last. Needs
+   `zerostack-cardputer3d` (git, pinned `rev`).
+4. Music with the network (above).
+5. More: the other circuits, the HIGH level of detail, Japanese and Chinese, the family logo, Store submission.

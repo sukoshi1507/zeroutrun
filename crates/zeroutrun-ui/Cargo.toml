@@ -1,0 +1,13 @@
+[package]
+name = "zeroutrun-ui"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Software renderer of ZerOutrun: a 16-bit frame of any size, the road in 3D, the car, the sky and the HUD"
+
+[dependencies]
+zeroutrun-core = { path = "../zeroutrun-core" }
+
+[lints]
+workspace = true

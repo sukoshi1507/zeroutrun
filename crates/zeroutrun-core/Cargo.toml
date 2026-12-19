@@ -1,0 +1,13 @@
+[package]
+name = "zeroutrun-core"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "The rules of ZerOutrun: track, race, rivals, contacts and the saved settings. No drawing, no device."
+
+[dev-dependencies]
+tempfile = "3"
+
+[lints]
+workspace = true
