@@ -2,7 +2,7 @@
 //! ZerOutrun: a coastal road race for the CardputerZero.
 //!
 //!   zeroutrun [--lang fr|en]
-//!   zeroutrun --png OUT.png [--scene NAME] [--at SECONDS] [--size WxH] [--lang fr|en] [--view dash|external]
+//!   zeroutrun --png OUT.png [--scene NAME] [--at SECONDS] [--size WxH] [--lang fr|en] [--view dash|external] [--dist METRES]
 //!   zeroutrun --bench [--size WxH]
 //!   zeroutrun --autoplay
 //!   zeroutrun --icon OUT.png [--small]
@@ -134,7 +134,16 @@ fn main() {
             _ => 10.0,
         });
         let settings = Settings { best: 83_450, ..Settings::default() };
-        let game = demo::scene(&name, at, settings).unwrap_or_else(|| fail(&format!("unknown scene {name}: {}", demo::SCENES.join(", "))));
+        let mut game =
+            demo::scene(&name, at, settings).unwrap_or_else(|| fail(&format!("unknown scene {name}: {}", demo::SCENES.join(", "))));
+        // `--dist METRES` puts the car at a place of the circuit (with its speed kept), to look at a crest or a dip
+        if let Some(d) = arg_value(&args, "--dist").and_then(|s| s.parse::<f32>().ok()) {
+            game.race.dist = d;
+            game.race.side = 0.0;
+            if game.race.speed < 30.0 {
+                game.race.speed = 50.0;
+            }
+        }
         let (w, h) = size(&args);
         let mut frame = Frame::new(w, h);
         let info = Info { lang, fps: 30, draw_us: 4200, ..Info::default() };

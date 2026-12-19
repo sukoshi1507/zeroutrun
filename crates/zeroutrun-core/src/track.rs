@@ -45,8 +45,11 @@ fn heading(t: f32) -> f32 {
     t - 0.21 * (2.0 * t).sin() + 0.21 * (4.0 * t - 0.45).sin() - 0.32 * (6.0 * t + 0.65).sin() + 0.05 * (8.0 * t - 1.4).sin()
 }
 
+/// The hills: seven crests and as many dips over 24 m of height, never steeper than 19 %. Found by searching sums of three
+/// sines for the ones that hide most road behind a crest (as seen from 25 m before it) without a wall of a slope. The original
+/// circuit is much flatter (12 % at most, and gentle crests): here the car is seen to climb, and a crest hides the road.
 fn elevation(t: f32) -> f32 {
-    5.6 * (3.0 * t - 0.4).sin() + 2.5 * (5.0 * t + 1.7).sin() - 2.4 * (2.0 * t).cos()
+    6.84 * (2.0 * t + 4.16).sin() + 2.20 * (3.0 * t + 5.20).sin() + 3.81 * (7.0 * t + 3.66).sin()
 }
 
 /// The whole circuit.
@@ -138,7 +141,20 @@ mod tests {
             assert!((p.dx * p.dx + p.dz * p.dz - 1.0).abs() < 1e-4);
         }
         assert!((elevation(0.0) - elevation(TWO_PI)).abs() < 1e-3);
-        assert!(t.points.iter().all(|p| p.y.abs() < 12.0));
+        assert!(t.points.iter().all(|p| p.y.abs() < 14.0));
+        let (lo, hi) = t.points.iter().fold((f32::MAX, f32::MIN), |(lo, hi), p| (lo.min(p.y), hi.max(p.y)));
+        assert!(hi - lo > 22.0, "the hills are {} m high", hi - lo);
+    }
+
+    #[test]
+    fn the_hills_are_steep_enough_to_see_and_never_a_wall() {
+        let t = Track::coast();
+        let grades: Vec<f32> = (0..COUNT).map(|i| (t.at(i as i32 + 1).y - t.at(i as i32).y) / SEGMENT).collect();
+        let (up, down) = (grades.iter().cloned().fold(f32::MIN, f32::max), grades.iter().cloned().fold(f32::MAX, f32::min));
+        assert!((0.12..0.20).contains(&up) && (-0.21..-0.12).contains(&down), "up {up} down {down}");
+        // crests: local maxima of the height
+        let crests = (0..COUNT).filter(|&i| t.points[i].y >= t.at(i as i32 - 1).y && t.points[i].y > t.at(i as i32 + 1).y).count();
+        assert!(crests >= 5, "{crests} crests");
     }
 
     #[test]

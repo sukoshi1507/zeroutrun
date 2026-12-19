@@ -122,6 +122,9 @@ impl Body {
     }
 }
 
+/// How much of the slope of the road the camera takes: 0 looks at the horizon whatever the road does, 1 is glued to it.
+pub const CAMERA_FOLLOWS_SLOPE: f32 = 0.42;
+
 /// What the camera is doing this frame.
 pub struct Rig {
     pub cam: Camera,
@@ -156,7 +159,10 @@ pub fn follow(race: &Race, track: &Track, w: i32, h: i32) -> Rig {
     let yaw = pan - (lateral - side).atan2(along);
     let (u, vv) = (yaw.sin(), yaw.cos());
     let rise = track.grade(race.dist);
-    let pitch = limit(0.76 * rise + 0.24 * (ahead.y - p.y) / 14.0, -0.14, 0.128);
+    // The camera follows only part of the slope (the original follows almost all of it, so the car stays flat on screen): on a
+    // climb the car rears up against a horizon that sinks, on a descent it dives. The look-ahead term lifts the view just before a
+    // crest and lowers it before a dip.
+    let pitch = limit(CAMERA_FOLLOWS_SLOPE * rise + 0.12 * (ahead.y - p.y) / 14.0, -0.12, 0.11);
     let cp = 1.0 / (1.0 + pitch * pitch).sqrt();
     let cam = Camera {
         x: p.x - along * p.dx + p.dz * lateral,

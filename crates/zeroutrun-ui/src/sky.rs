@@ -233,6 +233,254 @@ fn coast(f: &mut Frame, s: &Sky) {
     });
 }
 
+/// A sky and a water gradient from three and three colours: the circuits other than the coast share this shape.
+struct Backdrop {
+    sky: [Color; 33],
+    water: [Color; 19],
+}
+
+const fn backdrop(high: u32, mid: u32, low: u32, shore: u32, shallows: u32, deep: u32) -> Backdrop {
+    let mut b = Backdrop { sky: [0; 33], water: [0; 19] };
+    let mut i = 0;
+    while i <= 32 {
+        b.sky[i] = if i < 13 { tint(high, mid, i as i32, 13) } else { tint(mid, low, i as i32 - 13, 19) };
+        i += 1;
+    }
+    i = 0;
+    while i <= 18 {
+        b.water[i] = if i < 6 { tint(shore, shallows, i as i32, 6) } else { tint(shallows, deep, i as i32 - 6, 12) };
+        i += 1;
+    }
+    b
+}
+
+static NIGHT: Backdrop = backdrop(0x0b1033, 0x433593, 0xff78aa, 0x654ab8, 0x1a2961, 0x101537);
+static DAY: Backdrop = backdrop(0x1870bd, 0x70c7f2, 0xdbfdff, 0xd5fafa, 0x59cecf, 0x337aa9);
+
+/// The cream white of the original's stars and lamps.
+const SNOW: Color = rgb(0xfff5da);
+
+/// Night sky, stars and the cool moon with its stepped halo. Its altitude follows the road pitch through the horizon.
+fn moonlight(f: &mut Frame, s: &Sky, x: i32) {
+    upper(f, s, &NIGHT.sky);
+    s.layer(6, 104, 0, |a, _, v| {
+        let y = s.waterline(a) - 18 - (v % 52) as i32;
+        f.dot(a, y, if v & 1 != 0 { rgb(0xb1c3ff) } else { rgb(0x8272d5) });
+        // One star in eight twinkles as a little cross.
+        if v & 14 == 0 {
+            f.span(y, a - 1, a + 2, rgb(0x98c3ff));
+            f.dot(a, y + 1, rgb(0x98c3ff));
+            f.dot(a, y - 1, rgb(0x98c3ff));
+            f.dot(a, y, SNOW);
+        }
+    });
+    let r = nearest(10.0 * s.zoom);
+    let y = s.waterline(x) - nearest(29.0 * s.zoom);
+    for j in -r - 2..=r + 2 {
+        let w = nearest((((r + 2) * (r + 2) - j * j) as f32).sqrt());
+        f.span(y + j, x - w, x + w + 1, rgb(0xa77bde));
+        if j < -r || j > r {
+            continue;
+        }
+        let w = nearest(((r * r - j * j) as f32).sqrt());
+        f.span(y + j, x - w, x + w + 1, if j > r / 3 { rgb(0xffcce3) } else { rgb(0xfff4ea) });
+    }
+    // Craters and the shadow of the lower limb.
+    f.span(y - 3, x + 1, x + 6, rgb(0xffd9e7));
+    f.span(y - 2, x + 3, x + 7, rgb(0xffd9e7));
+    f.span(y, x - 6, x - 2, rgb(0xffd9e7));
+    f.span(y + 5, x - 19, x - 3, rgb(0xd991cb));
+    f.span(y + 7, x - 10, x + 15, rgb(0xd991cb));
+}
+
+/// The neon harbour: water, the far bank, the lit towers with their reflections and the observation decks.
+fn harbor(f: &mut Frame, s: &Sky) {
+    water(f, s, &NIGHT.water);
+    const DEEP: Color = rgb(0x11133c);
+    const WALL: Color = rgb(0x292366);
+    const VIOLET: Color = rgb(0x503888);
+    const ICE: Color = rgb(0x4df8ff);
+    const ROSE: Color = rgb(0xff4eae);
+    // Far bank and the primary skyline scroll at different angular speeds.
+    s.layer(7, 102, 23, |x, w, v| {
+        let h = nearest((9 + (v % 13) as i32) as f32 * s.zoom);
+        let top = s.waterline(x) - h;
+        f.rect(x, top, w + 1, h, if v & 2 != 0 { VIOLET } else { rgb(0x734692) });
+        if v & 4 != 0 {
+            f.rect(x + 2, top - 3, w - 3, 4, VIOLET);
+        }
+        if v & 8 != 0 {
+            f.span(top + 2, x + 1, x + w - 2, rgb(0xcd77af));
+        }
+    });
+    s.layer(13, 70, 41, |x, w, v| {
+        let n = 6 + (v % 6) as i32;
+        let h = nearest((8 + ((v >> 10) % 16) as i32 + if v % 5 == 1 { 8 } else { 0 }) as f32 * s.zoom);
+        let y = s.waterline(x);
+        let top = y - h;
+        let lit = if v & 64 != 0 { ICE } else { ROSE };
+        let dim = if v & 64 != 0 { rgb(0x3b7fc1) } else { rgb(0xac3f9f) };
+        f.rect(x, top, n, h, DEEP);
+        f.rect(x, top, 3, h, WALL);
+        if v & 8 != 0 {
+            f.rect(x + 1, top - 3, n - 2, 3, DEEP);
+            f.rect(x + 3, top - 7, 1, 5, DEEP);
+            f.dot(x + 3, top - 7, ROSE);
+        }
+        f.span(top, x + 1, x + n - 1, lit);
+        if v & 16 != 0 {
+            f.rect(x + n - 2, top + 2, 1, h - 3, dim);
+            let mut j = 3;
+            while j < h - 2 {
+                f.span(top + j, x + 2, x + n - 3, if (v >> (j & 15) as u32) & 1 != 0 { dim } else { lit });
+                j += 3;
+            }
+        } else {
+            let mut j = 2;
+            while j < h - 2 {
+                let mut k = 2;
+                while k < n - 1 {
+                    if (v >> ((j + k * 3) & 15) as u32) & 1 != 0 {
+                        f.dot(x + k, top + j, lit);
+                    }
+                    k += 3;
+                }
+                j += 3;
+            }
+        }
+        // Step down the reflected facade in short strips. Nearer waves spread the slivers of light further apart and break them up.
+        for j in 0..9i32 {
+            let d = 3 + j + j * j / 3;
+            let a = x + ((v >> (2 * j as u32)) & 7) as i32 - 3;
+            f.span(y + d, a, a + n - j / 2, if j < 3 { dim } else { WALL });
+            if j < 6 && v & (1u32 << j) != 0 {
+                f.span(y + d, a + 2, a + 5, if j < 3 { lit } else { dim });
+            }
+        }
+        f.rect(x, y - 5, w + 1, 6, DEEP);
+        f.span(y - 3, x + 1, x + w - 2, dim);
+    });
+    // A pair of ringed observation decks and a lit mast.
+    s.layer(210, 5, 62, |x, _, _| {
+        let b = s.waterline(x);
+        let top = b - nearest(34.0 * s.zoom);
+        f.tri(P { x: x - 5, y: b }, P { x, y: top - 2 }, P { x: x + 6, y: b }, DEEP);
+        f.line(P { x: x - 4, y: b }, P { x, y: top }, VIOLET);
+        f.rect(x, top - 10, 1, 11, DEEP);
+        f.dot(x, top - 10, ROSE);
+        f.rect(x - 4, top, 9, 4, DEEP);
+        f.span(top + 1, x - 5, x + 6, ICE);
+        f.rect(x - 6, top + 8, 13, 5, DEEP);
+        f.span(top + 9, x - 7, x + 8, ROSE);
+        f.span(top + 10, x - 4, x + 5, rgb(0xffb1ee));
+    });
+}
+
+/// The alpine lake: snow shelves, two ranges of white peaks, blue foothills and a fringe of pines.
+fn alpine(f: &mut Frame, s: &Sky) {
+    upper(f, s, &DAY.sky);
+    water(f, s, &DAY.water);
+    const WHITE: Color = rgb(0xf9ffff);
+    const ICE: Color = rgb(0xb2ddf9);
+    const SLATE: Color = rgb(0x527ab7);
+    const STONE: Color = rgb(0x3867a5);
+    s.layer(70, 9, 44, |x, w, v| {
+        let y = s.waterline(x) - nearest((23 + (v % 27) as i32) as f32 * s.zoom);
+        let (l, r) = (x + w / 4, x + 3 * w / 4);
+        f.span(y + 2, x, r + 5, ICE);
+        f.span(y + 1, x + 3, r + 10, WHITE);
+        f.span(y + 3, l, r + 17, ICE);
+        for j in 0..5i32 {
+            let h = 2 + ((v >> (3 * j as u32)) & 3) as i32;
+            let a = x + 8 + j * 7;
+            f.rect(a, y - h + 1, 12, h, WHITE);
+            f.span(y - h, a + 3, a + 10, WHITE);
+        }
+    });
+    // Two staggered ranges. Snow on the sunlit slopes drops much lower than the bright cornices on the steep eastern faces.
+    s.layer(52, 14, 4, |x, w, v| {
+        let top = s.point(x + w / 2, 15 + (v % 13) as i32);
+        let foot = s.point(x + w / 4, 0);
+        f.tri(s.point(x - w / 3, 0), top, foot, rgb(0xcfedff));
+        f.tri(top, s.point(x + w + w / 4, 0), foot, rgb(0x84b6e2));
+    });
+    s.layer(72, 11, 13, |x, w, v| {
+        let h = 23 + (v % 19) as i32;
+        let mx = x + w * (38 + ((v >> 7) % 23) as i32) / 100;
+        let lean = ((v >> 11) % 29) as i32 - 14;
+        // Points in percent of the width and of the height of the peak, leaning with the wind.
+        let p = |a: i32, b: i32| s.point(mx + (a + lean * b / 100) * w / 100, b * h / 100);
+        let (peak, base, ridge) = (p(0, 100), p(-12, 0), p(10, 0));
+        let (left, saddle, ledge) = (p(-73, 0), p(-25, 60), p(-35, 63 + ((v >> 1) % 22) as i32));
+        let (right, tip, notch) = (p(69, 0), p(31, 58 + ((v >> 4) % 28) as i32), p(22, 56));
+        f.tri(left, ledge, base, SLATE);
+        f.tri(ledge, saddle, base, STONE);
+        f.tri(saddle, peak, base, rgb(0x80afe0));
+        f.tri(peak, ridge, base, SLATE);
+        f.tri(peak, notch, ridge, STONE);
+        f.tri(notch, tip, ridge, SLATE);
+        f.tri(tip, right, ridge, STONE);
+        f.tri(ledge, p(-51, 39), p(-39, 53), WHITE);
+        f.tri(ledge, saddle, p(-39, 53), ICE);
+        if v & 2 != 0 {
+            let spur = p(-19, 84);
+            f.tri(spur, saddle, p(-10, 78), WHITE);
+            f.tri(spur, p(-24, 60), p(-22, 44), ICE);
+        }
+        f.tri(peak, saddle, p(-21, 51), WHITE);
+        f.tri(peak, p(-19, 60), p(-20, 41), WHITE);
+        f.tri(peak, p(-12, 62), p(-7, 41), WHITE);
+        f.tri(peak, p(-7, 41), p(-3, 72), WHITE);
+        f.tri(peak, p(-6, 51), p(2, 70), ICE);
+        f.tri(peak, p(3, 69), p(17, 66), ICE);
+        f.tri(peak, p(12, 71), p(13, 48), rgb(0x77a5df));
+        f.tri(tip, notch, p(21, 36), ICE);
+        f.tri(tip, p(21, 36), p(36, 51), rgb(0x89bce6));
+        f.tri(tip, p(31, 58), p(44, 41), ICE);
+    });
+    s.layer(46, 21, 6, |x, w, v| {
+        let l = s.point(x - w / 3, -1);
+        let r = s.point(x + w + w / 3, -1);
+        let a = s.point(x + w / 3, 6 + (v % 10) as i32);
+        let b = s.point(x + w / 2, 0);
+        f.tri(l, a, b, rgb(0x4286b1));
+        f.tri(a, r, b, rgb(0x2a5d91));
+        let y = s.waterline(x) + ((v >> 6) % 24) as i32 + 3;
+        f.span(y, x, x + w / 3, ICE);
+        f.span(y + 5, x + w / 2, x + 3 * w / 4, rgb(0x4392ac));
+    });
+    const PINE: Color = rgb(0x164064);
+    s.layer(6, 198, 48, |x, w, v| {
+        let h = 3 + (v % 7) as i32;
+        let y = s.waterline(x);
+        let top = x + ((v >> 3) % 4) as i32 - 2;
+        f.tri(P { x: top - 4, y }, P { x: top, y: y - h }, P { x: top + 4, y }, PINE);
+        if h > 5 {
+            f.tri(P { x: top - 3, y: y - 3 }, P { x: top, y: y - h - 4 }, P { x: top + 3, y: y - 3 }, PINE);
+            f.line(P { x: top, y: y - h - 3 }, P { x: top - 2, y: y - 4 }, rgb(0x77b5d0));
+        }
+        f.rect(x - 2, y - 1, w + 1, 2, PINE);
+    });
+}
+
+fn sky_of(f: &Frame, sky_y: i32, dx: f32, dz: f32, roll: f32, lens: f32) -> Sky {
+    Sky { y: sky_y, turn: 1.0 + dx.atan2(dz) * 0.159_154_94, roll, zoom: lens / 128.0, cx: f.w / 2, w: f.w }
+}
+
+/// The backdrop of NEON HARBOR: a night sky with a moon over the water of the bay. Same parameters as `draw`.
+pub fn draw_harbor(f: &mut Frame, sky_y: i32, dx: f32, dz: f32, roll: f32, lens: f32) {
+    let s = sky_of(f, sky_y, dx, dz, roll, lens);
+    // The moon sits 50 px right of the centre of the original's 240 px frame and swings with the heading.
+    moonlight(f, &s, s.cx + 50 + nearest((25.0 * dx + 14.0 * dz) * s.zoom));
+    harbor(f, &s);
+}
+
+/// The backdrop of ALPINE PASS: a clear sky over a mountain lake. Same parameters as `draw`.
+pub fn draw_alpine(f: &mut Frame, sky_y: i32, dx: f32, dz: f32, roll: f32, lens: f32) {
+    let s = sky_of(f, sky_y, dx, dz, roll, lens);
+    alpine(f, &s);
+}
+
 /// Paints the whole backdrop. `sky_y` is the height of the horizon at the middle of the frame, `dx` and `dz` the heading of
 /// the camera, `roll` the tilt of the horizon, `lens` the focal length in pixels. Everything below the horizon is sea.
 pub fn draw(f: &mut Frame, sky_y: i32, dx: f32, dz: f32, roll: f32, lens: f32) {
@@ -272,6 +520,56 @@ mod tests {
                 assert_eq!(black, 0, "{black} pixels left unpainted on {w}x{h} with roll {roll}");
             }
         }
+    }
+
+    type Draw = fn(&mut Frame, i32, f32, f32, f32, f32);
+    const OTHER_CIRCUITS: [(&str, Draw); 2] = [("harbor", draw_harbor), ("alpine", draw_alpine)];
+
+    #[test]
+    fn the_other_backdrops_cover_every_pixel_whatever_the_frame_and_the_tilt() {
+        for (name, paint) in OTHER_CIRCUITS {
+            for (w, h) in [(240, 135), (320, 170), (320, 240)] {
+                for roll in [-0.05, 0.0, 0.05] {
+                    let mut f = Frame::new(w, h);
+                    f.clear(0);
+                    paint(&mut f, h * 36 / 100, 0.3, 0.9, roll, 133.0 * w as f32 / 240.0);
+                    let black = f.pixels().iter().filter(|&&p| p == 0).count();
+                    assert_eq!(black, 0, "{name}: {black} pixels left unpainted on {w}x{h} with roll {roll}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn the_far_scenery_of_the_other_circuits_scrolls_with_the_heading() {
+        for (name, paint) in OTHER_CIRCUITS {
+            let at = |dx: f32, dz: f32| {
+                let mut f = Frame::new(320, 170);
+                paint(&mut f, 60, dx, dz, 0.0, 177.0);
+                f.pixels().to_vec()
+            };
+            assert_eq!(at(0.0, 1.0), at(0.0, 1.0), "{name} is deterministic");
+            assert_ne!(at(0.0, 1.0), at(0.3, 0.95), "{name} scrolls");
+        }
+    }
+
+    #[test]
+    fn the_night_and_day_palettes_run_from_the_first_colour_to_the_last() {
+        assert_eq!(NIGHT.sky[0], rgb(0x0b1033));
+        assert_eq!(NIGHT.sky[32], rgb(0xff78aa));
+        assert_eq!(NIGHT.water[0], rgb(0x654ab8));
+        assert_eq!(NIGHT.water[18], rgb(0x101537));
+        assert_eq!(DAY.sky[0], rgb(0x1870bd));
+        assert_eq!(DAY.sky[32], rgb(0xdbfdff));
+        assert_eq!(DAY.water[0], rgb(0xd5fafa));
+        assert_eq!(DAY.water[18], rgb(0x337aa9));
+    }
+
+    #[test]
+    fn the_moon_is_on_screen_when_looking_straight() {
+        let mut f = Frame::new(320, 170);
+        draw_harbor(&mut f, 60, 0.0, 1.0, 0.0, 177.0);
+        assert!(f.pixels().contains(&rgb(0xfff4ea)));
     }
 
     #[test]
