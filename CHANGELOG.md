@@ -12,8 +12,9 @@
 - External screen of the display kit (key E): the game at 320x240, and the built-in screen as a dash with a map of the circuit.
 - Hills: the Sunset Coast has seven crests over 24 m of height (19 % at most), a crest hides the road behind it, the camera follows
   only part of the slope so that the car is seen to climb and to dive. The record of version 0.1.0 (flat circuit) is dropped.
-- Three circuits, chosen in the garage, each with its own record: Sunset Coast, Neon Harbor (a night city by the water) and Alpine
-  Pass (snow and pines), after Sunset Rush. Solar Orbit, the fourth of the original, is not ported.
+- Four circuits, chosen in the garage, each with its own record: Sunset Coast, Neon Harbor (a night city by the water) and Alpine
+  Pass (snow and pines) and Solar Orbit (a banked ring in space: cyan pads push the car for a few seconds, the planet hides the sun
+  once a lap), after Sunset Rush.
 - Help as a demo (key H): five scenes cut on the bars of the title piece (the logo, the six cars on a turntable, the controls, the
   three circuits with their real maps, the credits), on either screen size.
 - Title screen in the demoscene style: copper bars, a logo that bobs and changes colour, a scroller with the keys, twinkling stars.

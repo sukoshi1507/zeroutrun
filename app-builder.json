@@ -4,8 +4,8 @@
   "version": "0.1.0",
   "description": "A coastal road race at sunset for the CardputerZero",
   "store": {
-    "summary": "Three circuits, hills, five rivals and music written on the device",
-    "description": "An arcade race in the spirit of the great ones: three laps against five rivals on three circuits (the Sunset Coast with its hills, the Neon Harbor by night, the Alpine Pass in the snow), with tunnels, viaducts, a boost gauge, a best time per circuit and six liveries.\n\nA port in Rust of Sunset Rush by gogoag (MIT), drawn by a software renderer: the road is real 3D, with no GPU. The music is written on the device by a small neural network (the one of ZeroAIComposer). The game can also be played on the external screen of the display kit, the built-in one then showing a map. Statically linked, no network.\n\nP gas, O brake, A/F steer, Space boost, Enter or Esc pause, C garage, M mute, R restart, E external screen, H help (a demo). French, English, Japanese and Chinese (F2).",
+    "summary": "Four circuits, hills, five rivals and music written on the device",
+    "description": "An arcade race in the spirit of the great ones: three laps against five rivals on four circuits (the Sunset Coast with its hills, the Neon Harbor by night, the Alpine Pass in the snow, the Solar Orbit ring in space), with tunnels, viaducts, a boost gauge, a best time per circuit and six liveries.\n\nA port in Rust of Sunset Rush by gogoag (MIT), drawn by a software renderer: the road is real 3D, with no GPU. The music is written on the device by a small neural network (the one of ZeroAIComposer). The game can also be played on the external screen of the display kit, the built-in one then showing a map. Statically linked, no network.\n\nP gas, O brake, A/F steer, Space boost, Enter or Esc pause, C garage, M mute, R restart, E external screen, H help (a demo). French, English, Japanese and Chinese (F2).",
     "categories": [
       "Games"
     ],

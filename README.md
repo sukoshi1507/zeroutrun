@@ -1,7 +1,7 @@
 # ZerOutrun
 
-A road race for the M5Stack CardputerZero: three laps against five rivals on one of three circuits (the Sunset Coast with its
-hills, the Neon Harbor by night, the Alpine Pass in the snow), through tunnels and over viaducts. A port in Rust of [Sunset Rush](https://github.com/gogoag/sunset_rush) by gogoag
+A road race for the M5Stack CardputerZero: three laps against five rivals on one of four circuits (the Sunset Coast with its
+hills, the Neon Harbor by night, the Alpine Pass in the snow, the Solar Orbit, a banked ring in space with boost pads), through tunnels and over viaducts. A port in Rust of [Sunset Rush](https://github.com/gogoag/sunset_rush) by gogoag
 (MIT); the name is a wink to Sega's *OutRun*.
 
 *En français :* une course arcade au coucher du soleil. **P** gaz, **O** frein, **A/F** direction, **Espace** turbo,

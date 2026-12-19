@@ -1,6 +1,6 @@
 # ZerOutrun - working notes (created 2026-12-19)
 
-A port in Rust of three circuits of Sunset Rush (gogoag, MIT, https://github.com/gogoag/sunset_rush) for the
+A port in Rust of four circuits of Sunset Rush (gogoag, MIT, https://github.com/gogoag/sunset_rush) for the
 CardputerZero. Read `../NOTES-2026-12-19.md` first (platform, family conventions), and `../ECRAN-EXTERNE-2026-12-19.md` for
 the external screen. The name is a wink to Sega's OutRun: no code, picture, sound or name of that game is used.
 
@@ -68,7 +68,7 @@ Soak test of the real loop on a PC, with a plain file for the framebuffer:
 - `Course` {Coast, Harbor, Alpine}: heading and elevation per course in `track.rs`, tunnels and viaducts in `course.rs`, one record
   per course (`best_<id>`), first line of the garage. Backdrops in `sky.rs` (`draw`, `draw_harbor`, `draw_alpine`); the road and its
   scenery per course in `road.rs` (+ `road_harbor.rs`, `road_alpine.rs`), written by an agent from the original C++ (SHADER
-  geometry without optical effects). Solar Orbit (banked road in space) is not ported.
+  geometry without optical effects). Solar Orbit (banked ring in space, pads, eclipse) is ported: rules in `orbit.rs`/`race.rs`, picture in `road_orbit.rs`, `sky_orbit.rs`, banked camera in `pose.rs` (2026-12-19). No pad texts on the HUD; the boost gauge shows the push.
 - `--course coast|harbor|alpine` and `--dist METRES` for `--png`; `--course` for `--bench`. `/tmp/baseline-coast/check.sh` (made on
   2026-12-19, not in the repo) compared the coast byte for byte before and after the work on the other circuits.
 
