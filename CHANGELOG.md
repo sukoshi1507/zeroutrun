@@ -16,6 +16,8 @@
   Pass (snow and pines), after Sunset Rush. Solar Orbit, the fourth of the original, is not ported.
 - Help as a demo (key H): five scenes cut on the bars of the title piece (the logo, the six cars on a turntable, the controls, the
   three circuits with their real maps, the credits), on either screen size.
+- Title screen in the demoscene style: copper bars, a logo that bobs and changes colour, a scroller with the keys, twinkling stars.
+- Rain on the Neon Harbor, snow on the Alpine Pass, spray from the tyres on the grass, under braking, on the wet road and in a crash.
 - Music written on the device by the network of ZeroAIComposer: a Synthwave piece for the title, a new piece in a driving style
   (Chiptune, Game, Phonk, Synthwave, Techno, Funk, Rock) for each race, written during the race before.
 - `--png`, `--bench`, `--autoplay` and `--icon` for screenshots, timing, soak tests and the icon.

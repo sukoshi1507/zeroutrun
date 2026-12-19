@@ -7,7 +7,7 @@
 use crate::car::{PAINT_NAMES, PAINT_SWATCH};
 use crate::frame::{rgb, Color, Frame, P};
 use crate::gfx::{AQUA, GOLD, INK, PINK, SNOW};
-use crate::text::{centered, clock, logo, right_aligned, slash_box, text, width, Lang, Words};
+use crate::text::{centered, clock, right_aligned, slash_box, text, width, Lang, Words};
 use zeroutrun_core::game::GARAGE_ROWS;
 use zeroutrun_core::track::COUNT;
 use zeroutrun_core::{Game, Mode, LAPS, RIVALS};
@@ -98,43 +98,6 @@ fn banner(f: &mut Frame, s: &str, fg: Color) {
     let y = f.h * 25 / 135;
     slash_box(f, f.w / 2 - n / 2, y, n, 13, INK);
     centered(f, f.w / 2, y + 3, s, fg, 1);
-}
-
-fn title(f: &mut Frame, game: &Game, w: &Words) {
-    let scale = (f.w / 60).max(3);
-    let (cx, y) = (f.w / 2, f.h * 6 / 135);
-    let tones_a = [SNOW, SNOW, rgb(0x82f0ff), rgb(0x35a5ef)];
-    let tones_b = [rgb(0xffef91), GOLD, rgb(0xff9348), PINK];
-    let (a, b) = ("ZER", "OUTRUN");
-    logo(f, cx - width(a, scale) / 2 - scale * 2, y, a, scale, tones_a, INK);
-    logo(f, cx - width(b, scale) / 2 + scale * 2, y + 7 * scale + 4, b, scale, tones_b, INK);
-    let ty = y + 14 * scale + 10;
-    for k in 0..3 {
-        slash_box(f, cx - 58 + 5 * k, ty + k * 6, 25 - 5 * k, 4, [SNOW, GOLD, PINK][k as usize]);
-    }
-    let by = f.h - 18;
-    let left = width(w.c_garage, 1) + 36;
-    slash_box(f, 11, by, left, 15, INK);
-    slash_box(f, 15, by + 2, 18, 11, AQUA);
-    text(f, 21, by + 4, "C", INK, 1, false);
-    text(f, 39, by + 4, w.c_garage, SNOW, 1, false);
-    let rw = width(w.enter, 1) + width(w.race, 1) + 38;
-    let rx = f.w - rw - 11;
-    slash_box(f, rx, by, rw, 15, INK);
-    slash_box(f, rx + 5, by + 2, width(w.enter, 1) + 8, 11, GOLD);
-    text(f, rx + 11, by + 4, w.enter, INK, 1, false);
-    text(f, rx + 22 + width(w.enter, 1), by + 4, w.race, SNOW, 1, false);
-    if (game.race.clock / 450) & 1 == 1 {
-        let ax = rx + rw - 12;
-        f.tri(P { x: ax, y: by + 3 }, P { x: ax, y: by + 13 }, P { x: ax + 7, y: by + 8 }, GOLD);
-    }
-    text(f, 8, 8, w.ext_hint, SNOW, 1, false);
-    if game.settings.best_here() > 0 {
-        let s = format!("{} {}", w.best, clock(game.settings.best_here()));
-        let bw = width(&s, 1) + 22;
-        slash_box(f, f.w - bw - 6, 4, bw, 13, INK);
-        text(f, f.w - bw + 6, 7, &s, GOLD, 1, false);
-    }
 }
 
 fn garage(f: &mut Frame, game: &Game, w: &Words) {
@@ -357,7 +320,7 @@ pub(crate) fn ext_note(f: &mut Frame, note: ExtNote, w: &Words) {
 pub fn overlay(f: &mut Frame, game: &Game, info: Info) {
     let w = info.lang.words();
     match game.race.mode {
-        Mode::Title => title(f, game, w),
+        Mode::Title => crate::title::draw(f, game, info.lang),
         Mode::Garage => garage(f, game, w),
         Mode::Results => results(f, game, w),
         Mode::Staging => {

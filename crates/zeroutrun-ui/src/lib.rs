@@ -6,6 +6,7 @@
 
 pub mod car;
 pub mod dash;
+pub mod effects;
 pub mod frame;
 pub mod gfx;
 pub mod help;
@@ -17,6 +18,7 @@ pub mod road_harbor;
 pub mod scene;
 pub mod sky;
 pub mod text;
+pub mod title;
 
 pub use frame::{rgb, Color, Frame};
 pub use hud::{ExtNote, HelpAt, Info};

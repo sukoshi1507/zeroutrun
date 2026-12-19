@@ -73,6 +73,9 @@ fn world(g: &mut Gfx, game: &Game, rig: &Rig) {
         }
     }
 
+    // rain on the harbour and snow on the pass: over the road and the rivals, under the car of the player
+    let inside = race.in_tunnel(track);
+    crate::effects::weather(g.f, track.course, race, inside);
     let racing = matches!(race.mode, Mode::Racing | Mode::Paused);
     if race.boost && racing {
         let (w, h) = (g.f.w, g.f.h);
@@ -91,11 +94,12 @@ fn world(g: &mut Gfx, game: &Game, rig: &Rig) {
     let look = Look {
         player: true,
         livery: usize::from(game.settings.paint),
-        tunnel: race.in_tunnel(track),
+        tunnel: inside,
         braking: race.brake,
         flames: (race.boost && racing).then_some(race.elapsed),
     };
     car::draw(g, &body, look);
+    crate::effects::tyre_spray(g, &body, track.course, race, inside);
 }
 
 /// The sky, the road and the cars, without the overlay: the picture of the icon and the backdrop of the screens.
