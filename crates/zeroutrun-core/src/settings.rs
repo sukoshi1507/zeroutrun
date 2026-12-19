@@ -108,7 +108,7 @@ mod tests {
     #[test]
     fn it_round_trips() {
         let s =
-            Settings { paint: 3, telemetry: true, lang: Some("ja".into()), course: Course::Alpine, best: [83_450, 0, 91_000], external: true, ext_confirmed: true };
+            Settings { paint: 3, telemetry: true, lang: Some("ja".into()), course: Course::Alpine, best: [83_450, 0, 91_000, 70_000], external: true, ext_confirmed: true };
         assert_eq!(Settings::parse(&s.render()), s);
     }
 
@@ -124,8 +124,8 @@ mod tests {
     fn the_times_of_the_flat_coast_are_dropped() {
         let old = "paint=1\nbest_coast=61990\noutput=external\n";
         let s = Settings::parse(old);
-        assert_eq!((s.paint, s.best, s.external), (1, [0, 0, 0], true), "everything else is kept");
-        assert_eq!(Settings::parse(&format!("circuits=2\n{old}")).best, [61_990, 0, 0]);
+        assert_eq!((s.paint, s.best, s.external), (1, [0, 0, 0, 0], true), "everything else is kept");
+        assert_eq!(Settings::parse(&format!("circuits=2\n{old}")).best, [61_990, 0, 0, 0]);
     }
 
     #[test]
@@ -139,7 +139,7 @@ mod tests {
     fn a_file_is_written_whole_and_read_back() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("deep/er/settings.ini");
-        let s = Settings { paint: 2, telemetry: false, best: [61_230, 0, 0], ..Settings::default() };
+        let s = Settings { paint: 2, telemetry: false, best: [61_230, 0, 0, 0], ..Settings::default() };
         s.save(&path).unwrap();
         assert_eq!(Settings::load(&path), s);
         assert!(!path.with_extension("tmp").exists(), "no half-written file is left");

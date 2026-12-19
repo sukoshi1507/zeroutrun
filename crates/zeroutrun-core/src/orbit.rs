@@ -3,7 +3,7 @@
 //! give a few seconds of automatic boost. This file is the geometry and the rules of the pads; the picture is in `zeroutrun-ui`.
 
 use crate::track::{wrap, TrackPoint, COUNT, SEGMENT};
-use crate::{limit, mix};
+use crate::limit;
 
 /// The ring is an ellipse of this ratio between its long and short axes.
 const RATIO: f32 = 1.85;
@@ -189,6 +189,5 @@ mod tests {
         assert_eq!(pulse_section(95), 1);
         assert_eq!(pulse_section(95 * 3), 0);
         assert!(drift_factor(0.0) > drift_factor(64.0 + 128.0), "the steeper the bank the less the car drifts out");
-        let _ = mix(0.0, 1.0, 0.5);
     }
 }

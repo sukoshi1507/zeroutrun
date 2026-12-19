@@ -51,6 +51,8 @@ fn heading(course: Course, t: f32) -> f32 {
             t + 0.37 * (2.0 * t - 0.41).sin() - 0.14 * (4.0 * t).sin() + 0.135 * (8.0 * t - 1.0).sin() + 0.044 * (12.0 * t).sin()
         }
         Course::Alpine => t - 0.36 * (3.0 * t - 0.4).sin() + 0.24 * (6.0 * t + 0.45).sin() - 0.081 * (12.0 * t + 2.0).sin(),
+        // the ring is an ellipse built by arc length in `orbit.rs`, not by a heading
+        Course::Orbit => t,
     }
 }
 
@@ -63,6 +65,7 @@ fn elevation(course: Course, t: f32) -> f32 {
         Course::Coast => 6.84 * (2.0 * t + 4.16).sin() + 2.20 * (3.0 * t + 5.20).sin() + 3.81 * (7.0 * t + 3.66).sin(),
         Course::Harbor => 2.7 * (2.0 * t - 0.35).sin() + 1.9 * (5.0 * t).sin() + 0.85 * (8.0 * t).cos(),
         Course::Alpine => 10.5 * (2.0 * t + 0.9).sin() + 2.3 * (4.0 * t - 1.7).sin() + 0.85 * (8.0 * t).cos(),
+        Course::Orbit => 0.0,
     }
 }
 
@@ -78,6 +81,9 @@ impl Track {
     }
 
     pub fn new(course: Course) -> Self {
+        if course.is_orbit() {
+            return Self { course, points: crate::orbit::build() };
+        }
         let mut points = Box::new([TrackPoint::default(); COUNT]);
         let (mut x, mut z) = (0.0f32, 0.0f32);
         for (i, p) in points.iter_mut().enumerate() {

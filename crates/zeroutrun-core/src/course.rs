@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 //! The circuits. Each has its own line on the map, its hills, its tunnels and its viaducts; the picture (sky, tarmac, scenery) is
 //! chosen from the course in `zeroutrun-ui`. The circuits are those of Sunset Rush (MIT, gogoag), except that the hills of the
-//! Sunset Coast are new (see `track.rs`). The fourth circuit of the original, Solar Orbit, banks its road in space and is not
-//! ported.
+//! Sunset Coast are new (see `track.rs`). Solar Orbit, the fourth, banks its road in space and has boost pads (`orbit.rs`).
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Course {
@@ -10,9 +9,10 @@ pub enum Course {
     Coast,
     Harbor,
     Alpine,
+    Orbit,
 }
 
-pub const COURSES: [Course; 3] = [Course::Coast, Course::Harbor, Course::Alpine];
+pub const COURSES: [Course; 4] = [Course::Coast, Course::Harbor, Course::Alpine, Course::Orbit];
 
 impl Course {
     pub fn index(self) -> usize {
@@ -29,6 +29,7 @@ impl Course {
             Self::Coast => "coast",
             Self::Harbor => "harbor",
             Self::Alpine => "alpine",
+            Self::Orbit => "orbit",
         }
     }
 
@@ -37,7 +38,13 @@ impl Course {
             Self::Coast => "SUNSET COAST",
             Self::Harbor => "NEON HARBOR",
             Self::Alpine => "ALPINE PASS",
+            Self::Orbit => "SOLAR ORBIT",
         }
+    }
+
+    /// The deck is banked and has boost pads.
+    pub fn is_orbit(self) -> bool {
+        self == Self::Orbit
     }
 
     /// The tunnels: the section numbers they cover.
@@ -46,6 +53,8 @@ impl Course {
             Self::Coast => (100..125).contains(&i),
             Self::Harbor => (66..80).contains(&i) || (182..198).contains(&i),
             Self::Alpine => (41..61).contains(&i) || (146..164).contains(&i),
+            // a ring in space: no rock to tunnel through, no water to bridge
+            Self::Orbit => false,
         }
     }
 
@@ -56,6 +65,7 @@ impl Course {
             Self::Coast => (i & 127) - 40,
             Self::Harbor => ((i + 110) & 127) - 4,
             Self::Alpine => i - 88,
+            Self::Orbit => -1000,
         }
     }
 
@@ -84,6 +94,12 @@ mod tests {
     }
 
     #[test]
+    fn the_orbit_has_neither_tunnel_nor_viaduct_and_is_the_only_banked_one() {
+        assert!((0..256).all(|i| !Course::Orbit.tunnel(i) && !Course::Orbit.bridge(i)));
+        assert_eq!(COURSES.iter().filter(|c| c.is_orbit()).count(), 1);
+    }
+
+    #[test]
     fn a_tunnel_never_lies_under_a_viaduct() {
         for c in COURSES {
             for i in 0..256 {
@@ -98,11 +114,11 @@ mod tests {
             assert_eq!(Course::from_index(i), *c);
             assert_eq!(c.index(), i);
         }
-        assert_eq!(Course::from_index(3), Course::Coast, "wraps");
+        assert_eq!(Course::from_index(COURSES.len()), Course::Coast, "wraps");
         let mut ids: Vec<_> = COURSES.iter().map(|c| c.id()).collect();
         ids.sort_unstable();
         ids.dedup();
-        assert_eq!(ids.len(), 3);
+        assert_eq!(ids.len(), COURSES.len());
         assert!(COURSES.iter().all(|c| c.name().chars().all(|ch| ch.is_ascii_uppercase() || ch == ' ')));
     }
 }

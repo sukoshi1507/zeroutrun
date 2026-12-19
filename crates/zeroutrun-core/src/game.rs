@@ -95,7 +95,8 @@ impl Game {
 
     fn new_race(&mut self) {
         self.use_course();
-        self.race.grid();
+        // on the ring the rivals stand wide, the launch pad is in the middle
+        self.race.grid_lane(if self.settings.course.is_orbit() { 0.70 } else { 0.42 });
         self.leftover = 0;
         self.saved = None;
     }
@@ -352,7 +353,7 @@ mod tests {
         assert!(g.race.record && g.race.best == g.race.elapsed);
         assert!(g.take_save(), "a new best time is saved");
         assert_eq!(g.settings.best_here(), g.race.elapsed);
-        assert_eq!(g.settings.best[1..], [0, 0], "the other circuits keep their own record");
+        assert_eq!(g.settings.best[1..], [0, 0, 0], "the other circuits keep their own record");
         assert!(g.race.lap_time.iter().all(|t| *t > 15_000 && *t < 90_000), "{:?}", g.race.lap_time);
         let total: u32 = g.race.lap_time.iter().sum();
         assert_eq!(total, g.race.elapsed);
@@ -361,7 +362,7 @@ mod tests {
 
     #[test]
     fn a_slower_race_than_the_best_is_not_a_record() {
-        let mut g = Game::new(Settings { best: [1000, 0, 0], ..Settings::default() });
+        let mut g = Game::new(Settings { best: [1000, 0, 0, 0], ..Settings::default() });
         press(&mut g, Keys::START);
         drive(&mut g, 3100, Keys::NONE);
         for _ in 0..(300_000 / 10) {
@@ -398,7 +399,7 @@ mod tests {
     #[test]
     fn the_garage_changes_the_circuit_and_each_has_its_own_record() {
         use crate::course::Course;
-        let mut g = Game::new(Settings { best: [61_000, 0, 77_000], ..Settings::default() });
+        let mut g = Game::new(Settings { best: [61_000, 0, 77_000, 0], ..Settings::default() });
         press(&mut g, Keys::GARAGE);
         assert_eq!(g.selection, 0, "the circuit is the first line");
         press(&mut g, Keys::RIGHT);
@@ -406,9 +407,11 @@ mod tests {
         press(&mut g, Keys::RIGHT);
         assert_eq!((g.track.course, g.race.best), (Course::Alpine, 77_000));
         press(&mut g, Keys::RIGHT);
+        assert_eq!((g.track.course, g.race.best), (Course::Orbit, 0));
+        press(&mut g, Keys::RIGHT);
         assert_eq!((g.track.course, g.race.best), (Course::Coast, 61_000), "round and round");
         press(&mut g, Keys::LEFT);
-        assert_eq!(g.track.course, Course::Alpine);
+        assert_eq!(g.track.course, Course::Orbit);
         // C goes back to what it was, circuit included
         press(&mut g, Keys::GARAGE);
         assert_eq!((g.settings.course, g.track.course), (Course::Coast, Course::Coast));
@@ -418,6 +421,62 @@ mod tests {
         press(&mut g, Keys::START);
         assert_eq!((g.race.mode, g.track.course), (Mode::Staging, Course::Harbor));
         assert!(g.take_save());
+    }
+
+    #[test]
+    fn on_the_ring_the_first_pad_pushes_the_car_once_and_nowhere_else_does() {
+        use crate::course::Course;
+        let run = |course: Course| {
+            let mut g = Game::new(Settings { course, ..Settings::default() });
+            press(&mut g, Keys::START);
+            drive(&mut g, 3100, Keys::NONE);
+            let _ = g.take_cues();
+            let (mut boosts, mut max_pad, mut top, mut at_push) = (0, 0, 0.0f32, None);
+            for _ in 0..800 {
+                let keys = crate::pilot::keys(&g);
+                g.tick(10, keys);
+                boosts += g.take_cues().iter().filter(|c| **c == Cue::Boost).count();
+                if g.race.pad_ms > max_pad {
+                    max_pad = g.race.pad_ms;
+                    at_push.get_or_insert(g.race.dist);
+                }
+                top = top.max(g.race.speed);
+            }
+            (boosts, max_pad, top, at_push, g.race.pad_ms)
+        };
+        let (boosts, max_pad, top, at, left) = run(Course::Orbit);
+        assert_eq!(max_pad, crate::orbit::PAD_MS, "the push lasts as long as a pad says");
+        assert!(boosts >= 1 && top > 79.0, "{boosts} boosts, top {top} m/s");
+        let at = at.unwrap();
+        assert!((14.0 * 5.0..17.0 * 5.0).contains(&at), "the first push is on the first pad: {at} m");
+        assert_eq!(left, 0, "after 8 s the push is over");
+        let (_, pad_elsewhere, top_elsewhere, ..) = run(Course::Coast);
+        assert_eq!(pad_elsewhere, 0, "no pads on the coast");
+        assert!(top_elsewhere <= 79.0 + 1e-3, "{top_elsewhere}");
+    }
+
+    #[test]
+    fn braking_on_a_pad_cancels_its_push_and_a_spent_pad_does_not_restart() {
+        use crate::course::Course;
+        let mut g = Game::new(Settings { course: Course::Orbit, ..Settings::default() });
+        press(&mut g, Keys::START);
+        drive(&mut g, 3100, Keys::NONE);
+        while g.race.pad_ms == 0 {
+            let keys = crate::pilot::keys(&g);
+            g.tick(10, keys);
+            assert!(g.race.dist < 200.0, "never reached a pad");
+        }
+        assert!(g.race.boost, "the pad boosts");
+        g.tick(10, Keys(Keys::GAS | Keys::BRAKE));
+        assert_eq!(g.race.pad_ms, 0, "the brake ends the push");
+        // on the same pad again with the gas: it was spent on this pass
+        let before = g.race.last_pad;
+        for _ in 0..20 {
+            g.tick(10, Keys(Keys::GAS));
+        }
+        if crate::orbit::pad_under(g.race.dist, g.race.side) == Some(before) {
+            assert_eq!(g.race.pad_ms, 0, "a spent pad does not push again");
+        }
     }
 
     #[test]

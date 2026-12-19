@@ -3,8 +3,9 @@
 
 use crate::contact::resolve_contacts;
 use crate::game::Cue;
+use crate::orbit;
 use crate::keys::Keys;
-use crate::limit;
+use crate::{limit, mix};
 use crate::track::{self, Track, LENGTH, SEGMENT};
 
 pub const LAPS: usize = 3;
@@ -63,6 +64,10 @@ pub struct Race {
     /// Milliseconds left of a lap banner.
     pub message: i32,
     pub boost: bool,
+    /// Milliseconds left of the push of a boost pad (Solar Orbit); 0 when none pushes.
+    pub pad_ms: i32,
+    /// The pad passed last, as `orbit::pad_under` numbers it, so that one pad pushes once per pass.
+    pub last_pad: i32,
     pub brake: bool,
     pub muted: bool,
     /// The race that just ended is a new best.
@@ -90,6 +95,8 @@ impl Race {
             hit: 0,
             message: 0,
             boost: false,
+            pad_ms: 0,
+            last_pad: -1,
             brake: false,
             muted: false,
             record: false,
@@ -98,6 +105,11 @@ impl Race {
 
     /// The cars on the grid, the clock at zero, waiting for the lights. Keeps the mute switch, the best time and the clock.
     pub fn grid(&mut self) {
+        self.grid_lane(0.42);
+    }
+
+    /// The same, the rivals standing `lane` to each side of the middle (the ring has a launch pad in the middle: they leave it clear).
+    pub fn grid_lane(&mut self, lane: f32) {
         let (muted, best, clock) = (self.muted, self.best, self.clock);
         *self = Self::new();
         self.muted = muted;
@@ -106,7 +118,7 @@ impl Race {
         self.mode = Mode::Staging;
         self.charge = 1.0;
         for (i, a) in self.ai.iter_mut().enumerate() {
-            *a = Opponent { dist: 11.0 + 11.0 * i as f32, side: if i & 1 == 1 { 0.42 } else { -0.42 }, speed: 0.0 };
+            *a = Opponent { dist: 11.0 + 11.0 * i as f32, side: if i & 1 == 1 { lane } else { -lane }, speed: 0.0 };
         }
     }
 
@@ -160,20 +172,28 @@ impl Race {
         let gas = keys.has(Keys::GAS);
         let off = self.side.abs() > 1.0;
         self.brake = keys.has(Keys::BRAKE);
-        let manual = self.boost;
-        let ignite = gas && !self.brake && !off && keys.has(Keys::BOOST) && self.charge > if manual { 0.0 } else { 0.12 };
+        let orbit_ring = track.course.is_orbit();
+        // a pad pushes by itself; a gas-and-boost-key boost is the driver's own
+        let manual = self.boost && self.pad_ms == 0;
+        if self.pad_ms > 0 {
+            self.pad_ms = if off || self.brake || self.hit > 0 { 0 } else { self.pad_ms - STEP_MS as i32 };
+        }
+        let pad = self.pad_ms > 0;
+        let ignite = !pad && gas && !self.brake && !off && keys.has(Keys::BOOST) && self.charge > if manual { 0.0 } else { 0.12 };
         if ignite && !manual {
             cues.push(Cue::Boost);
         }
-        self.boost = ignite;
+        self.boost = ignite || pad;
         if ignite {
             self.charge = limit(self.charge - 0.32 * STEP, 0.0, 1.0);
-        } else if !off && !keys.has(Keys::BOOST) {
+        } else if !off && (pad || !keys.has(Keys::BOOST)) {
             self.charge = limit(self.charge + 0.048 * STEP, 0.0, 1.0);
         }
 
         let target = if off {
             24.0
+        } else if pad {
+            orbit::PAD_SPEED
         } else if ignite {
             79.0
         } else {
@@ -181,6 +201,8 @@ impl Race {
         };
         let mut acc = if self.brake {
             -36.0
+        } else if pad {
+            39.0
         } else if !gas {
             -10.0
         } else if ignite {
@@ -197,13 +219,15 @@ impl Race {
                 -19.0
             };
         }
-        self.speed = limit(self.speed + acc * STEP, 0.0, TOP_SPEED);
+        self.speed = limit(self.speed + acc * STEP, 0.0, if orbit_ring { orbit::PAD_SPEED } else { TOP_SPEED });
         let steer = f32::from(u8::from(keys.has(Keys::RIGHT))) - f32::from(u8::from(keys.has(Keys::LEFT)));
         self.steering += (steer - self.steering) * 0.125;
         let turn = track.bend_at(self.dist);
         // Lateral position is in half-road widths. Centrifugal drift grows with v^2.
         let grip = limit(self.speed * 0.13, 0.0, 1.0) * (1.08 + 0.007 * self.speed);
-        self.side += (self.steering * grip - turn * self.speed * self.speed * 0.0034) * STEP;
+        // the banked deck holds the car through the two fast bends
+        let drift = if orbit_ring { orbit::drift_factor(self.dist / SEGMENT) } else { 1.0 };
+        self.side += (self.steering * grip - turn * self.speed * self.speed * 0.0034 * drift) * STEP;
         if self.side.abs() > 1.32 {
             self.side = 1.29f32.copysign(self.side);
             if self.hit <= 0 && self.speed > 10.0 {
@@ -218,16 +242,44 @@ impl Race {
             let bend = track.at((a.dist / SEGMENT) as i32 + 2).bend;
             let cruise = 51.8 + 2.8 * i as f32 - 69.0 * bend.abs();
             a.speed += limit(cruise - a.speed, -12.0 * STEP, (12.8 + 0.84 * i as f32) * STEP);
-            let lane = (if i & 1 == 1 { 0.42 } else { -0.42 }) + 0.19 * (0.024 * a.dist + 1.7 * i as f32).sin() + bend * 2.0;
+            let mut lane = (if i & 1 == 1 { 0.42 } else { -0.42 }) + 0.19 * (0.024 * a.dist + 1.7 * i as f32).sin() + bend * 2.0;
+            // leave the launch pad clear on the first straight, and blend into the normal lines before the first high bank
+            if orbit_ring && a.dist < 258.0 {
+                lane = mix(if i & 1 == 1 { 0.70 } else { -0.70 }, lane, limit((a.dist - 180.0) / 78.0, 0.0, 1.0));
+            }
             a.side += limit(lane - a.side, -0.006, 0.006);
             a.dist += a.speed * STEP;
         }
         resolve_contacts(self, old_dist, old_side, &previous, cues);
+        if orbit_ring {
+            if self.pad_ms > 0 && (self.hit > 0 || self.side.abs() > 1.0) {
+                self.pad_ms = 0;
+                self.boost = false;
+            }
+            self.check_pad(cues);
+        }
         self.rank = 1 + self.ai.iter().filter(|a| a.dist > self.dist).count();
         if self.dist >= self.lap as f32 * LENGTH {
             return self.finish_lap(cues) && self.record;
         }
         false
+    }
+
+    /// Called after the contacts: a car on a pad that it has not used on this pass gets its push. A 10 ms step at top speed covers 91 cm,
+    /// far less than a pad is long, and entering from the side counts too. Braking on the strip cannot restart a spent pad.
+    fn check_pad(&mut self, cues: &mut Vec<Cue>) {
+        if self.brake || self.speed < 1.0 || self.hit > 0 {
+            return;
+        }
+        let Some(token) = orbit::pad_under(self.dist, self.side) else { return };
+        if self.last_pad == token {
+            return;
+        }
+        self.last_pad = token;
+        self.pad_ms = orbit::PAD_MS;
+        self.speed = orbit::PAD_SPEED.min(self.speed + 12.0);
+        self.boost = true;
+        cues.push(Cue::Boost);
     }
 
     /// The title and garage backdrop: the car drives by itself along the circuit.

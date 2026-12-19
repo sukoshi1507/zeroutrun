@@ -45,7 +45,9 @@ mod tests {
             assert_eq!(g.race.mode, Mode::Results, "{course:?}: not finished after 600 s");
             assert!(off * 25 < total, "{course:?}: off the road {off} steps of {total}");
             let best = *g.race.lap_time.iter().min().unwrap();
-            assert!((20_000..35_000).contains(&best), "{course:?}: lap times {:?}", g.race.lap_time);
+            // the ring is quicker: its pads push to 91 m/s (the original's author measured 16.8 s with all eight)
+            let range = if course.is_orbit() { 15_000..35_000 } else { 20_000..35_000 };
+            assert!(range.contains(&best), "{course:?}: lap times {:?}", g.race.lap_time);
         }
     }
 
