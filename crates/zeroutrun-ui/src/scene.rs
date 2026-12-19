@@ -122,7 +122,7 @@ pub fn render(f: &mut Frame, game: &Game, info: Info) {
         let w = info.lang.words();
         let y = f.h - 11;
         f.rect(0, y, f.w, 11, 0);
-        crate::text::centered(f, f.w / 2, y + 2, w.help_bar, crate::gfx::SNOW, 1);
+        crate::text::centered(f, f.w / 2, y + 2, w.help_bar, crate::gfx::SNOW, 1, info.lang);
         return;
     }
     render_world(f, game);

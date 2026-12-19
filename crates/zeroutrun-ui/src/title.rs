@@ -9,7 +9,7 @@
 
 use crate::frame::{blend565, rgb, Color, Frame};
 use crate::gfx::{nearest, AQUA, GOLD, INK, PINK, SNOW};
-use crate::text::{logo, slash_box, text, width, Lang, Words};
+use crate::text::{char_advance, logo, slash_box, text, width, Lang, Words};
 use std::fmt::{self, Write as _};
 use zeroutrun_core::Game;
 
@@ -29,6 +29,8 @@ const OUT_TONES: [[Color; 4]; 4] = [
 
 const SCROLL_EN: &str = "P GAS O BRAKE A F STEER SPACE BOOST H HELP E EXTERNAL SCREEN C GARAGE - HELLO CARDPUTERZERO AND HELLO OUTRUN OF SEGA - PORT IN RUST FOR A SMALL HANDHELD - ZEROSTACK 2026 - ";
 const SCROLL_FR: &str = "P GAZ O FREIN A F DIRECTION ESPACE TURBO H AIDE E ECRAN EXTERNE C GARAGE - BONJOUR CARDPUTERZERO ET BONJOUR OUTRUN DE SEGA - PORTE EN RUST POUR UN PETIT APPAREIL - ZEROSTACK 2026 - ";
+const SCROLL_JA: &str = "P アクセル O ブレーキ A F ハンドル SPACE ブースト H ヘルプ E 外部スクリーン C ガレージ - こんにちは CARDPUTERZERO そしてセガの OUTRUN によろしく - RUST で小さな携帯機に移植しました - 音楽はニューラルネットワークが作曲 - ZEROSTACK 2026 - ";
+const SCROLL_ZH: &str = "P 油门 O 刹车 A F 转向 SPACE 氮气加速 H 帮助 E 外接屏幕 C 车库 - 你好 CARDPUTERZERO 也向世嘉的 OUTRUN 致以问候 - 用 RUST 移植到一台小型掌机 - 音乐由神经网络创作 - 所有赛道与车库都在等待你的挑战 - ZEROSTACK 2026 - ";
 
 /// Blends a colour into one row of the frame without allocating.
 fn blend_row(f: &mut Frame, y: i32, x0: i32, x1: i32, c: Color, weight: i32) {
@@ -116,21 +118,24 @@ fn scroller(f: &mut Frame, time: u32, lang: Lang, base_y: i32) {
     let s = match lang {
         Lang::En => SCROLL_EN,
         Lang::Fr => SCROLL_FR,
+        Lang::Ja => SCROLL_JA,
+        Lang::Zh => SCROLL_ZH,
     };
-    let n = s.chars().count() as i64;
-    let total = (n * 6 + i64::from(f.w)).max(1);
+    let total = (s.chars().map(|c| i64::from(char_advance(c, 1, lang))).sum::<i64>() + i64::from(f.w)).max(1);
     let off = (i64::from(time) * 40 / 1000) % total;
     let mut buf = [0u8; 4];
+    let mut pos = 0i64;
     for (i, ch) in s.chars().enumerate() {
-        let x = f.w - off as i32 + i as i32 * 6;
-        if x < -6 || x >= f.w {
-            continue;
+        let adv = i64::from(char_advance(ch, 1, lang));
+        let x = f.w - off as i32 + pos as i32;
+        if x >= -9 && x < f.w {
+            let dy = nearest((time as f32 * 0.004 + i as f32 * 0.55).sin() * 2.0);
+            let g = ch.encode_utf8(&mut buf);
+            let col = PAL[((i as u32) / 3 + time / 150) as usize % PAL.len()];
+            text(f, x + 1, base_y + dy + 1, g, INK, 1, false, lang);
+            text(f, x, base_y + dy, g, col, 1, false, lang);
         }
-        let dy = nearest((time as f32 * 0.004 + i as f32 * 0.55).sin() * 2.0);
-        let g = ch.encode_utf8(&mut buf);
-        let col = PAL[((i as u32) / 3 + time / 150) as usize % PAL.len()];
-        text(f, x + 1, base_y + dy + 1, g, INK, 1, false);
-        text(f, x, base_y + dy, g, col, 1, false);
+        pos += adv;
     }
 }
 
@@ -167,8 +172,8 @@ fn title_pieces(f: &mut Frame, game: &Game, w: &Words, lang: Lang) {
     let bob = nearest((clock_ms as f32 * 0.0026).sin() * 2.0);
     let y = f.h * 6 / 135 + bob;
     let (a, b) = ("ZER", "OUTRUN");
-    logo(f, cx - width(a, scale) / 2 - scale * 2, y, a, scale, tones_at(clock_ms, &ZER_TONES), INK);
-    logo(f, cx - width(b, scale) / 2 + scale * 2, y + 7 * scale + 4, b, scale, tones_at(clock_ms, &OUT_TONES), INK);
+    logo(f, cx - width(a, scale, lang) / 2 - scale * 2, y, a, scale, tones_at(clock_ms, &ZER_TONES), INK, lang);
+    logo(f, cx - width(b, scale, lang) / 2 + scale * 2, y + 7 * scale + 4, b, scale, tones_at(clock_ms, &OUT_TONES), INK, lang);
     let ty = y + 14 * scale + 10;
     let dx = f.w * 72 / 320;
     for k in 0..3 {
@@ -178,29 +183,29 @@ fn title_pieces(f: &mut Frame, game: &Game, w: &Words, lang: Lang) {
     let by = f.h - 18;
     scroller(f, clock_ms, lang, by - 12);
 
-    text(f, 8, 8, w.ext_hint, SNOW, 1, false);
-    text(f, 8, 18, w.help_hint, SNOW, 1, false);
+    text(f, 8, 8, w.ext_hint, SNOW, 1, false, lang);
+    text(f, 8, 18, w.help_hint, SNOW, 1, false, lang);
     let best = game.settings.best_here();
     if best > 0 {
         let mut line = Line { buf: [0; 48], len: 0 };
         let _ = write!(line, "{} {:02}:{:02}.{:02}", w.best, (best / 60_000) % 100, (best / 1000) % 60, (best / 10) % 100);
         let s = line.as_str();
-        let bw = width(s, 1) + 22;
+        let bw = width(s, 1, lang) + 22;
         slash_box(f, f.w - bw - 6, 4, bw, 13, INK);
-        text(f, f.w - bw + 6, 7, s, GOLD, 1, false);
+        text(f, f.w - bw + 6, 7, s, GOLD, 1, false, lang);
     }
 
-    let left = width(w.c_garage, 1) + 36;
+    let left = width(w.c_garage, 1, lang) + 36;
     slash_box(f, 11, by, left, 15, INK);
     slash_box(f, 15, by + 2, 18, 11, AQUA);
-    text(f, 21, by + 4, "C", INK, 1, false);
-    text(f, 39, by + 4, w.c_garage, SNOW, 1, false);
-    let rw = width(w.enter, 1) + width(w.race, 1) + 38;
+    text(f, 21, by + 4, "C", INK, 1, false, lang);
+    text(f, 39, by + 4, w.c_garage, SNOW, 1, false, lang);
+    let rw = width(w.enter, 1, lang) + width(w.race, 1, lang) + 38;
     let rx = f.w - rw - 11;
     slash_box(f, rx, by, rw, 15, INK);
-    slash_box(f, rx + 5, by + 2, width(w.enter, 1) + 8, 11, GOLD);
-    text(f, rx + 11, by + 4, w.enter, INK, 1, false);
-    text(f, rx + 22 + width(w.enter, 1), by + 4, w.race, SNOW, 1, false);
+    slash_box(f, rx + 5, by + 2, width(w.enter, 1, lang) + 8, 11, GOLD);
+    text(f, rx + 11, by + 4, w.enter, INK, 1, false, lang);
+    text(f, rx + 22 + width(w.enter, 1, lang), by + 4, w.race, SNOW, 1, false, lang);
     if (clock_ms / 450) & 1 == 1 {
         let ax = rx + rw - 12;
         let up = by + 3 + (nearest((clock_ms as f32 * 0.012).sin() * 1.5));
@@ -241,7 +246,7 @@ mod tests {
     #[test]
     fn draws_something_on_both_frames_both_languages_and_three_clocks() {
         for (w, h) in [(320, 170), (320, 240)] {
-            for lang in [Lang::En, Lang::Fr] {
+            for lang in Lang::ALL {
                 for clock in [0, 5000, 123_456_789] {
                     let bg = rgb(0x203050);
                     let f = drawn(w, h, lang, clock);
@@ -254,7 +259,7 @@ mod tests {
 
     #[test]
     fn tiny_frames_do_not_panic() {
-        for lang in [Lang::En, Lang::Fr] {
+        for lang in Lang::ALL {
             for clock in [0, 5000] {
                 let _ = drawn(100, 60, lang, clock);
             }
@@ -274,9 +279,18 @@ mod tests {
 
     #[test]
     fn the_scroller_texts_use_only_font_glyphs_and_are_long_enough() {
-        for s in [SCROLL_EN, SCROLL_FR] {
-            assert!(s.chars().count() >= 150, "{} chars", s.chars().count());
-            assert!(s.chars().all(|c| c == ' ' || c.is_ascii_uppercase() || c.is_ascii_digit() || "/.:-+".contains(c)), "{s:?}");
+        for (lang, s) in [(Lang::En, SCROLL_EN), (Lang::Fr, SCROLL_FR), (Lang::Ja, SCROLL_JA), (Lang::Zh, SCROLL_ZH)] {
+            assert!(s.chars().count() >= 150, "{lang:?}: {} chars", s.chars().count());
+            for c in s.chars() {
+                if c.is_ascii() {
+                    assert!(c == ' ' || c.is_ascii_uppercase() || c.is_ascii_digit() || "/.:-+".contains(c), "{s:?}");
+                } else {
+                    assert!(matches!(lang, Lang::Ja | Lang::Zh), "{s:?} has non-ASCII in {lang:?}");
+                    if let Some(ok) = crate::cjk::has_glyph(c, lang) {
+                        assert!(ok, "{c:?} in {s:?} is not in Noto Sans CJK");
+                    }
+                }
+            }
         }
     }
 
@@ -284,7 +298,7 @@ mod tests {
     fn the_middle_band_where_the_car_is_is_never_touched() {
         let bg = rgb(0x203050);
         for (w, h) in [(320, 170), (320, 240)] {
-            for lang in [Lang::En, Lang::Fr] {
+            for lang in Lang::ALL {
                 for clock in [0, 450, 1000, 5000, 123_456_789] {
                     let f = drawn(w, h, lang, clock);
                     let (x0, x1) = (w * 3 / 8, w * 5 / 8);

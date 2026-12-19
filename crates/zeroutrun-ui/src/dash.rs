@@ -69,6 +69,7 @@ fn map(f: &mut Frame, game: &Game, x: i32, y: i32, w: i32, h: i32) {
 
 pub fn render(f: &mut Frame, game: &Game, info: Info) {
     let w = info.lang.words();
+    let lang = info.lang;
     let r = &game.race;
     f.clear(DEEP);
     // a band of the sunset colours across the top: the demoscene look of the family
@@ -80,22 +81,22 @@ pub fn render(f: &mut Frame, game: &Game, info: Info) {
     f.rect(0, 4, left, f.h - 4, PANEL);
     let racing = matches!(r.mode, Mode::Racing | Mode::Paused | Mode::Staging | Mode::Results);
     // place
-    text(f, 6, 9, w.dash_rank, MUTED, 1, false);
+    text(f, 6, 9, w.dash_rank, MUTED, 1, false, lang);
     let place = if racing { format!("{}/{}", r.rank, 1 + RIVALS) } else { "-/-".to_owned() };
-    text(f, 6, 20, &place, GOLD, 3, true);
+    text(f, 6, 20, &place, GOLD, 3, true, lang);
     // lap and time
-    text(f, 6, 50, &format!("{} {}/{}", w.lap, r.lap.min(LAPS), LAPS), SNOW, 1, false);
-    text(f, 6, 62, &clock(r.elapsed), SNOW, 2, false);
+    text(f, 6, 50, &format!("{} {}/{}", w.lap, r.lap.min(LAPS), LAPS), SNOW, 1, false, lang);
+    text(f, 6, 62, &clock(r.elapsed), SNOW, 2, false, lang);
     // the lap times
     for (i, t) in r.lap_time.iter().enumerate() {
         if *t > 0 {
-            text(f, 6, 82 + i as i32 * 9, &format!("{} {}", i + 1, clock(*t)), MUTED, 1, false);
+            text(f, 6, 82 + i as i32 * 9, &format!("{} {}", i + 1, clock(*t)), MUTED, 1, false, lang);
         }
     }
     // speed
     slash_box(f, -7, f.h - 50, left - 4, 46, INK);
-    text(f, 6, f.h - 45, &format!("{:03}", (r.speed * 3.6 + 0.5) as i32), SNOW, 3, true);
-    text(f, 76, f.h - 33, w.dash_speed, GOLD, 1, false);
+    text(f, 6, f.h - 45, &format!("{:03}", (r.speed * 3.6 + 0.5) as i32), SNOW, 3, true, lang);
+    text(f, 76, f.h - 33, w.dash_speed, GOLD, 1, false, lang);
     // boost gauge
     for i in 0..12 {
         let lit = (i as f32) < r.charge * 12.0;
@@ -117,15 +118,15 @@ pub fn render(f: &mut Frame, game: &Game, info: Info) {
         );
     }
     if r.best_known() {
-        text(f, 6, f.h - 57, &format!("{} {}", w.best, clock(r.best)), GOLD, 1, false);
+        text(f, 6, f.h - 57, &format!("{} {}", w.best, clock(r.best)), GOLD, 1, false, lang);
     }
     map(f, game, left + 4, 6, f.w - left - 8, f.h - 10);
     if game.settings.telemetry {
         let s = format!("{:02}FPS {:2}.{}MS", info.fps % 100, info.draw_us / 1000, (info.draw_us / 100) % 10);
-        text(f, f.w - 8 - width(&s, 1), 10, &s, AQUA, 1, false);
+        text(f, f.w - 8 - width(&s, 1, lang), 10, &s, AQUA, 1, false, lang);
     }
     if r.muted {
-        centered(f, left + (f.w - left) / 2, f.h - 16, w.mute, PINK, 1);
+        centered(f, left + (f.w - left) / 2, f.h - 16, w.mute, PINK, 1, lang);
     }
-    ext_note(f, info.ext, w);
+    ext_note(f, info.ext, w, lang);
 }

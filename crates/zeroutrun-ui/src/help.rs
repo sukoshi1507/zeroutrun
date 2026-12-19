@@ -10,7 +10,7 @@ use crate::frame::{blend565, rgb, Color, Frame, P};
 use crate::gfx::{v, Gfx, Projection, AQUA, GOLD, INK, PINK, SNOW};
 use crate::pose::Body;
 use crate::sky;
-use crate::text::{centered, clock, logo, slash_box, text, width, Lang};
+use crate::text::{centered, char_advance, clock, logo, slash_box, text, width, Lang};
 use std::cell::RefCell;
 use std::sync::OnceLock;
 use zerostack_cardputer3d::demo::fx::{copper, copper_span, iris, wave_glyphs, wipe};
@@ -94,10 +94,62 @@ static FR: Texts = Texts {
     best: "RECORD",
 };
 
+static JA: Texts = Texts {
+    labels: ["ようこそ", "クルマ", "操作", "コース", "クレジット"],
+    greeting: "ヘルプデモ - H または ESC で閉じる",
+    keys: [
+        ("P", "アクセル"),
+        ("O", "ブレーキ"),
+        ("A / F", "ハンドル"),
+        ("SPACE", "ブースト"),
+        ("ENTER", "ポーズ / ESC"),
+        ("C", "ガレージ"),
+        ("M", "サウンド"),
+        ("E", "外部画面"),
+        ("R", "リスタート"),
+    ],
+    credits: [
+        ["SUNSET RUSH", "GOGOAG 作 - MIT"],
+        ["RUST 移植", "CARDPUTERZERO 向け"],
+        ["音楽", "ニューラルネットが端末上で作曲"],
+        ["ZEROSTACK", ""],
+        ["OUTRUN へのオマージュ", ""],
+    ],
+    ribbon: "ZEROSTACK - GOGOAG 作 SUNSET RUSH - RUST で移植 - ニューラルネットが音楽を作曲 - OUTRUN へのオマージュ - ",
+    best: "ベスト",
+};
+
+static ZH: Texts = Texts {
+    labels: ["欢迎", "车辆", "操作", "赛道", "制作"],
+    greeting: "帮助演示 - 按 H 或 ESC 关闭",
+    keys: [
+        ("P", "油门"),
+        ("O", "刹车"),
+        ("A / F", "转向"),
+        ("SPACE", "氮气加速"),
+        ("ENTER", "暂停 / ESC"),
+        ("C", "车库"),
+        ("M", "静音"),
+        ("E", "外接屏幕"),
+        ("R", "重新开始"),
+    ],
+    credits: [
+        ["SUNSET RUSH", "GOGOAG 制作 - MIT"],
+        ["RUST 移植", "面向 CARDPUTERZERO"],
+        ["音乐", "由神经网络在设备上创作"],
+        ["ZEROSTACK", ""],
+        ["向 OUTRUN 致敬", ""],
+    ],
+    ribbon: "ZEROSTACK - GOGOAG 制作的 SUNSET RUSH - 用 RUST 移植 - 由神经网络创作音乐 - 向 OUTRUN 致敬 - ",
+    best: "最佳",
+};
+
 fn texts(lang: Lang) -> &'static Texts {
     match lang {
-        Lang::Fr => &FR,
         Lang::En => &EN,
+        Lang::Fr => &FR,
+        Lang::Ja => &JA,
+        Lang::Zh => &ZH,
     }
 }
 
@@ -160,19 +212,19 @@ fn panel(f: &mut Frame, x: i32, y: i32, w: i32, h: i32, accent: Color) {
     f.rect(x + w - 1, y, 1, h, accent);
 }
 
-fn shadowed(f: &mut Frame, x: i32, y: i32, s: &str, col: Color, scale: i32) {
-    text(f, x + 1, y + 1, s, INK, scale, false);
-    text(f, x, y, s, col, scale, false);
+fn shadowed(f: &mut Frame, x: i32, y: i32, s: &str, col: Color, scale: i32, lang: Lang) {
+    text(f, x + 1, y + 1, s, INK, scale, false, lang);
+    text(f, x, y, s, col, scale, false, lang);
 }
 
-fn shadowed_centered(f: &mut Frame, cx: i32, y: i32, s: &str, col: Color, scale: i32) {
-    centered(f, cx + 1, y + 1, s, INK, scale);
-    centered(f, cx, y, s, col, scale);
+fn shadowed_centered(f: &mut Frame, cx: i32, y: i32, s: &str, col: Color, scale: i32, lang: Lang) {
+    centered(f, cx + 1, y + 1, s, INK, scale, lang);
+    centered(f, cx, y, s, col, scale, lang);
 }
 
 /// The largest scale (at most `top`) at which `s` fits in `room` pixels.
-fn fit(s: &str, room: i32, top: i32) -> i32 {
-    (1..=top).rev().find(|&k| width(s, k) <= room).unwrap_or(1)
+fn fit(s: &str, room: i32, top: i32, lang: Lang) -> i32 {
+    (1..=top).rev().find(|&k| width(s, k, lang) <= room).unwrap_or(1)
 }
 
 fn hash(i: u32) -> u32 {
@@ -194,6 +246,7 @@ struct Ctx {
     beat: f32,
     kick: f32,
     tx: &'static Texts,
+    lang: Lang,
 }
 
 impl Ctx {
@@ -272,17 +325,18 @@ fn title(f: &mut Frame, c: &Ctx) {
     let tones_a = [SNOW, SNOW, rgb(0x82f0ff), rgb(0x35a5ef)];
     let tones_b = [rgb(0xffef91), GOLD, rgb(0xff9348), PINK];
     let (a, b) = ("ZER", "OUTRUN");
-    logo(f, cx - width(a, scale) / 2 - scale * 2, y, a, scale, tones_a, INK);
-    logo(f, cx - width(b, scale) / 2 + scale * 2, y + 7 * scale + 4, b, scale, tones_b, INK);
+    logo(f, cx - width(a, scale, c.lang) / 2 - scale * 2, y, a, scale, tones_a, INK, c.lang);
+    logo(f, cx - width(b, scale, c.lang) / 2 + scale * 2, y + 7 * scale + 4, b, scale, tones_b, INK, c.lang);
     copper(f, hz + 4, 10, c.t);
     // The wavy scroller runs right to left and starts again when it has left the screen.
-    let adv = |_: &str| 11;
-    let tw = c.tx.greeting.chars().count() as i32 * 12;
+    let lang = c.lang;
+    let adv = |s: &str| s.chars().next().map_or(0, |ch| char_advance(ch, 2, lang) - 1);
+    let tw: i32 = c.tx.greeting.chars().map(|ch| char_advance(ch, 2, lang)).sum();
     let x0 = c.w - ((c.t * 70.0) as i32 % (tw + c.w));
     let (glyphs, _) = wave_glyphs(c.tx.greeting, x0, hz + 24, c.t, 5.0, 0.0, adv);
     for g in glyphs.iter().filter(|g| g.x > -12 && g.x < c.w) {
-        text(f, g.x + 1, g.y + 1, &g.ch, INK, 2, false);
-        text(f, g.x, g.y, &g.ch, rgb(g.color), 2, false);
+        text(f, g.x + 1, g.y + 1, &g.ch, INK, 2, false, lang);
+        text(f, g.x, g.y, &g.ch, rgb(g.color), 2, false, lang);
     }
 }
 
@@ -350,11 +404,11 @@ fn cars(f: &mut Frame, c: &Ctx) {
     car::draw(&mut g, &car_body(pos, theta, 0.0), look);
     // The name of the livery, with a swatch on each side, and one pip per livery.
     let name = PAINT_NAMES[idx];
-    let nw = width(name, 2);
+    let nw = width(name, 2, c.lang);
     for sx in [c.w / 2 - nw / 2 - 26, c.w / 2 + nw / 2 + 10] {
         slash_box(f, sx, 17, 16, 12, PAINT_SWATCH[idx]);
     }
-    shadowed_centered(f, c.w / 2, 16, name, PAINT_SWATCH[idx], 2);
+    shadowed_centered(f, c.w / 2, 16, name, PAINT_SWATCH[idx], 2, c.lang);
     for i in 0..6 {
         let x = c.w / 2 - 55 + i * 19;
         f.rect(x, c.uh - 8, 15, 5, INK);
@@ -427,8 +481,8 @@ fn controls(f: &mut Frame, c: &Ctx) {
         let (bg, fg) = if on { (rgb(mix(0xffd453, 0xffffff, c.kick * 0.5)), INK) } else { (rgb(0x2a2250), SNOW) };
         f.rect(px + 5, y, 41, row_h - 2, INK);
         f.rect(px + 6, y + 1, 39, row_h - 4, bg);
-        centered(f, px + 26, y + (row_h - 2 - 7) / 2, legend, fg, 1);
-        text(f, px + 52, y + (row_h - 2 - 7) / 2, label, if on { GOLD } else { SNOW }, 1, false);
+        centered(f, px + 26, y + (row_h - 2 - 7) / 2, legend, fg, 1, c.lang);
+        text(f, px + 52, y + (row_h - 2 - 7) / 2, label, if on { GOLD } else { SNOW }, 1, false, c.lang);
         if on {
             let ax = px + 49 - 3 - (c.kick * 2.0) as i32;
             f.tri(P { x: ax - 4, y: y + 1 }, P { x: ax - 4, y: y + row_h - 3 }, P { x: ax, y: y + row_h / 2 - 1 }, PINK);
@@ -484,7 +538,7 @@ fn circuits(f: &mut Frame, game: &Game, c: &Ctx) {
     // The name on copper bars.
     copper_span(f, 0, c.w, y0 + 1, 18, c.t);
     tint(f, 0, y0 + 1, c.w, 18, 0x05060c, 14);
-    shadowed_centered(f, c.w / 2, y0 + 4, Course::name(course), GOLD, 2);
+    shadowed_centered(f, c.w / 2, y0 + 4, Course::name(course), GOLD, 2, c.lang);
     let py = y0 + 26;
     // The real backdrop of the circuit in a small frame of its own, looking around slowly.
     PREVIEW.with(|cell| {
@@ -541,26 +595,38 @@ fn circuits(f: &mut Frame, game: &Game, c: &Ctx) {
     let best = game.settings.best[course.index()];
     let time = if best > 0 { clock(best) } else { "--:--.--".to_string() };
     let s = format!("{} {}", c.tx.best, time);
-    let bw = width(&s, 1) + 24;
+    let bw = width(&s, 1, c.lang) + 24;
     let by = py + ph + 10;
     slash_box(f, (c.w - bw) / 2, by, bw, 14, INK);
-    centered(f, c.w / 2, by + 4, &s, if best > 0 { GOLD } else { SNOW }, 1);
+    centered(f, c.w / 2, by + 4, &s, if best > 0 { GOLD } else { SNOW }, 1, c.lang);
 }
 
 /// The credits ribbon, one strip for each language, drawn once: colour 0 is transparent for the twist scroller.
 fn ribbon(lang: Lang) -> &'static Frame {
-    static STRIPS: OnceLock<[Frame; 2]> = OnceLock::new();
+    static STRIPS: OnceLock<[Frame; 4]> = OnceLock::new();
     let strips = STRIPS.get_or_init(|| {
-        [Lang::En, Lang::Fr].map(|l| {
+        Lang::ALL.map(|l| {
             let s = texts(l).ribbon;
-            let mut strip = Frame::new(12 * s.chars().count() as i32, 16);
+            let width_px: i32 = s.chars().map(|ch| char_advance(ch, 2, l)).sum();
+            let h = if matches!(l, Lang::En | Lang::Fr) { 16 } else { 20 };
+            let mut strip = Frame::new(width_px, h);
+            let mut pen = 0;
             for (i, ch) in s.chars().enumerate() {
-                text(&mut strip, i as i32 * 12, 1, &ch.to_string(), rgb(hsv(i as f32 * 0.037, 0.45, 1.0)), 2, false);
+                let mut buf = [0u8; 4];
+                let g = ch.encode_utf8(&mut buf);
+                text(&mut strip, pen, 1, g, rgb(hsv(i as f32 * 0.037, 0.45, 1.0)), 2, false, l);
+                pen += char_advance(ch, 2, l);
             }
             strip
         })
     });
-    &strips[usize::from(lang == Lang::Fr)]
+    let i = match lang {
+        Lang::En => 0,
+        Lang::Fr => 1,
+        Lang::Ja => 2,
+        Lang::Zh => 3,
+    };
+    &strips[i]
 }
 
 /// 5. The credits: stars, the lines one after the other between copper bars, a twisting ribbon.
@@ -580,10 +646,10 @@ fn credits(f: &mut Frame, c: &Ctx, lang: Lang) {
     copper_span(f, 0, c.w, mid - 20, 6, c.t);
     copper_span(f, 0, c.w, mid + 22, 6, c.t + 1.7);
     let col = rgb(mix(0xffd453, 0xffffff, c.kick * 0.5));
-    let hs = fit(head, c.w - 16, 3);
-    shadowed(f, (c.w - width(head, hs)) / 2 - slide, mid - 8 - hs * 3, head, col, hs);
-    let ss = fit(sub, c.w - 16, 1);
-    shadowed(f, (c.w - width(sub, ss)) / 2 + slide, mid + 9, sub, SNOW, ss);
+    let hs = fit(head, c.w - 16, 3, lang);
+    shadowed(f, (c.w - width(head, hs, lang)) / 2 - slide, mid - 8 - hs * 3, head, col, hs, lang);
+    let ss = fit(sub, c.w - 16, 1, lang);
+    shadowed(f, (c.w - width(sub, ss, lang)) / 2 + slide, mid + 9, sub, SNOW, ss, lang);
     let strip = ribbon(lang);
     twist_scroller(f, strip, 0, c.uh - 26, c.w, c.t * 60.0, c.t, 0.05, 1.2);
 }
@@ -594,7 +660,7 @@ fn credits(f: &mut Frame, c: &Ctx, lang: Lang) {
 fn chrome(f: &mut Frame, c: &Ctx, scene: usize, whole: f32) {
     f.rect(0, 0, (f.w as f32 * whole) as i32, 2, PINK);
     f.rect((f.w as f32 * whole) as i32 - 3, 0, 4, 2, SNOW);
-    shadowed(f, 5, 5, c.tx.labels[scene], SNOW, 1);
+    shadowed(f, 5, 5, c.tx.labels[scene], SNOW, 1, c.lang);
     for i in 0..5 {
         f.rect(f.w - 36 + i * 7, 5, 5, 3, if i as usize == scene { GOLD } else { rgb(0x4a3c90) });
     }
@@ -627,6 +693,7 @@ pub fn render(f: &mut Frame, game: &Game, lang: Lang, t: f32, bpm: f32) {
         beat: tl.beat(),
         kick: tl.kick(t),
         tx: texts(lang),
+        lang,
     };
     match scene {
         0 => title(f, &c),
@@ -678,11 +745,11 @@ mod tests {
     #[test]
     fn every_scene_paints_at_every_size_language_and_tempo() {
         for size in SIZES {
-            for lang in [Lang::En, Lang::Fr] {
+            for lang in Lang::ALL {
                 for bpm in BPMS {
                     for (i, t) in moments(bpm) {
                         let px = picture(size, lang, t, bpm);
-                        assert!(px.iter().any(|p| *p != px[0]), "scene {i} at {t} s is flat ({size:?}, {bpm})");
+                        assert!(px.iter().any(|p| *p != px[0]), "scene {i} at {t} s is flat ({size:?}, {lang:?}, {bpm})");
                     }
                 }
             }
@@ -771,26 +838,36 @@ mod tests {
 
     #[test]
     fn the_texts_use_only_glyphs_of_the_font() {
-        for tx in [&EN, &FR] {
+        for (lang, tx) in [(Lang::En, &EN), (Lang::Fr, &FR), (Lang::Ja, &JA), (Lang::Zh, &ZH)] {
             let mut all: Vec<&str> = tx.labels.to_vec();
             all.extend([tx.greeting, tx.ribbon, tx.best]);
             all.extend(tx.keys.iter().flat_map(|(a, b)| [*a, *b]));
             all.extend(tx.credits.iter().flatten());
             for s in all {
-                assert!(s.chars().all(|c| c == ' ' || c.is_ascii_uppercase() || c.is_ascii_digit() || "/.:-+".contains(c)), "{s:?}");
+                for c in s.chars() {
+                    if c.is_ascii() {
+                        assert!(c == ' ' || c.is_ascii_uppercase() || c.is_ascii_digit() || "/.:-+".contains(c), "{s:?} ({lang:?})");
+                    } else {
+                        assert!(matches!(lang, Lang::Ja | Lang::Zh), "{s:?} has non-ASCII in {lang:?}");
+                        if let Some(ok) = crate::cjk::has_glyph(c, lang) {
+                            assert!(ok, "{c:?} in {s:?} ({lang:?}) is not in Noto Sans CJK");
+                        }
+                    }
+                }
             }
         }
     }
 
     #[test]
     fn the_lines_fit_the_screen() {
-        for tx in [&EN, &FR] {
+        for lang in Lang::ALL {
+            let tx = texts(lang);
             for (a, b) in tx.keys {
                 // the panel is 132 px wide, the cap 41 and its label starts 52 px in: 80 px of room, 8 px of margin
-                assert!(width(a, 1) <= 35 && width(b, 1) <= 72, "{a} {b}");
+                assert!(width(a, 1, lang) <= 35 && width(b, 1, lang) <= 72, "{a} {b} ({lang:?})");
             }
             for [h, s] in tx.credits {
-                assert!(width(h, 1) <= 304 && width(s, 1) <= 304, "{h} {s}");
+                assert!(width(h, 1, lang) <= 304 && width(s, 1, lang) <= 304, "{h} {s} ({lang:?})");
             }
         }
     }
