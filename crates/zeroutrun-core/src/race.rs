@@ -239,9 +239,9 @@ impl Race {
         }
     }
 
-    /// Whether the circuit's wrapping section at `dist` is in the tunnel.
-    pub fn in_tunnel(&self) -> bool {
-        track::tunnel(track::wrap((self.dist / SEGMENT).floor() as i32))
+    /// Whether the section the car is on is in a tunnel.
+    pub fn in_tunnel(&self, track: &Track) -> bool {
+        track.course.tunnel(track::wrap((self.dist / SEGMENT).floor() as i32))
     }
 }
 

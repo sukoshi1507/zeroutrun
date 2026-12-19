@@ -2,7 +2,7 @@
 //! ZerOutrun: a coastal road race for the CardputerZero.
 //!
 //!   zeroutrun [--lang fr|en]
-//!   zeroutrun --png OUT.png [--scene NAME] [--at SECONDS] [--size WxH] [--lang fr|en] [--view dash|external] [--dist METRES]
+//!   zeroutrun --png OUT.png [--scene NAME] [--at SECONDS] [--size WxH] [--lang fr|en] [--view dash|external] [--dist METRES] [--course coast|harbor|alpine]
 //!   zeroutrun --bench [--size WxH]
 //!   zeroutrun --autoplay
 //!   zeroutrun --icon OUT.png [--small]
@@ -128,12 +128,14 @@ fn main() {
     }
     if let Some(out) = arg_value(&args, "--png") {
         let name = arg_value(&args, "--scene").unwrap_or_else(|| "race".into());
+        let course =
+            zeroutrun_core::COURSES.into_iter().find(|c| Some(c.id()) == arg_value(&args, "--course").as_deref()).unwrap_or_default();
         let at = arg_value(&args, "--at").and_then(|s| s.parse().ok()).unwrap_or(match name.as_str() {
             "staging" => 1.2,
             "title" => 2.0,
             _ => 10.0,
         });
-        let settings = Settings { best: 83_450, ..Settings::default() };
+        let settings = Settings { best: [83_450; zeroutrun_core::COURSES.len()], course, ..Settings::default() };
         let mut game =
             demo::scene(&name, at, settings).unwrap_or_else(|| fail(&format!("unknown scene {name}: {}", demo::SCENES.join(", "))));
         // `--dist METRES` puts the car at a place of the circuit (with its speed kept), to look at a crest or a dip
@@ -218,7 +220,7 @@ fn run(lang: Lang, autoplay: bool) {
     log.line(&format!(
         "zeroutrun {} lang={lang:?} best={} output={} ext_confirmed={}",
         env!("CARGO_PKG_VERSION"),
-        settings.best,
+        settings.best_here(),
         if settings.external { "external" } else { "internal" },
         settings.ext_confirmed
     ));

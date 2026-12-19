@@ -6,6 +6,7 @@ use std::fs;
 use std::io::{self, Write};
 use std::path::Path;
 
+use crate::course::{Course, COURSES};
 use crate::game::PAINTS;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -14,8 +15,10 @@ pub struct Settings {
     pub paint: u8,
     /// Show the frame rate and the draw time.
     pub telemetry: bool,
-    /// Best race time in milliseconds, 0 for none.
-    pub best: u32,
+    /// The circuit.
+    pub course: Course,
+    /// Best race time of each circuit in milliseconds, 0 for none.
+    pub best: [u32; COURSES.len()],
     /// The game is on the external screen of the display kit (the built-in one shows the map).
     pub external: bool,
     /// The owner has seen the picture on the external screen once: the test bands are not shown again.
@@ -23,9 +26,16 @@ pub struct Settings {
 }
 
 impl Settings {
+    /// The best time of the circuit that is chosen.
+    pub fn best_here(&self) -> u32 {
+        self.best[self.course.index()]
+    }
+
     /// Reads the text of a settings file. Anything wrong or missing keeps its default.
     pub fn parse(text: &str) -> Self {
         let mut s = Self::default();
+        // the times of a file without `circuits=2` were made on the flat Sunset Coast of version 0.1.0: they are not kept
+        let hills = text.lines().any(|l| l.trim() == "circuits=2");
         for line in text.lines() {
             let Some((key, value)) = line.split_once('=') else { continue };
             let value = value.trim();
@@ -38,7 +48,16 @@ impl Settings {
                     }
                 }
                 "telemetry" => s.telemetry = value == "1",
-                "best_coast" => s.best = value.parse().unwrap_or(0),
+                "course" => {
+                    if let Some(c) = COURSES.iter().find(|c| c.id() == value) {
+                        s.course = *c;
+                    }
+                }
+                key if hills && key.starts_with("best_") => {
+                    if let Some(c) = COURSES.iter().find(|c| c.id() == &key["best_".len()..]) {
+                        s.best[c.index()] = value.parse().unwrap_or(0);
+                    }
+                }
                 "output" => s.external = value == "external",
                 "ext_confirmed" => s.ext_confirmed = value == "1",
                 _ => {}
@@ -48,14 +67,18 @@ impl Settings {
     }
 
     pub fn render(&self) -> String {
-        format!(
-            "paint={}\ntelemetry={}\nbest_coast={}\noutput={}\next_confirmed={}\n",
+        let mut out = format!(
+            "circuits=2\npaint={}\ntelemetry={}\ncourse={}\noutput={}\next_confirmed={}\n",
             self.paint,
             u8::from(self.telemetry),
-            self.best,
+            self.course.id(),
             if self.external { "external" } else { "internal" },
             u8::from(self.ext_confirmed)
-        )
+        );
+        for c in COURSES {
+            out.push_str(&format!("best_{}={}\n", c.id(), self.best[c.index()]));
+        }
+        out
     }
 
     pub fn load(path: &Path) -> Self {
@@ -80,13 +103,23 @@ mod tests {
 
     #[test]
     fn it_round_trips() {
-        let s = Settings { paint: 3, telemetry: true, best: 83_450, external: true, ext_confirmed: true };
+        let s =
+            Settings { paint: 3, telemetry: true, course: Course::Alpine, best: [83_450, 0, 91_000], external: true, ext_confirmed: true };
         assert_eq!(Settings::parse(&s.render()), s);
     }
 
     #[test]
+    fn the_times_of_the_flat_coast_are_dropped() {
+        let old = "paint=1\nbest_coast=61990\noutput=external\n";
+        let s = Settings::parse(old);
+        assert_eq!((s.paint, s.best, s.external), (1, [0, 0, 0], true), "everything else is kept");
+        assert_eq!(Settings::parse(&format!("circuits=2\n{old}")).best, [61_990, 0, 0]);
+    }
+
+    #[test]
     fn nonsense_keeps_the_defaults() {
-        let s = Settings::parse("paint=99\ntelemetry=maybe\nbest_coast=-4\nunknown=1\nno equal sign\n");
+        let s =
+            Settings::parse("circuits=2\npaint=99\ntelemetry=maybe\nbest_coast=-4\ncourse=mars\nbest_mars=5\nunknown=1\nno equal sign\n");
         assert_eq!(s, Settings::default());
     }
 
@@ -94,7 +127,7 @@ mod tests {
     fn a_file_is_written_whole_and_read_back() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("deep/er/settings.ini");
-        let s = Settings { paint: 2, telemetry: false, best: 61_230, ..Settings::default() };
+        let s = Settings { paint: 2, telemetry: false, best: [61_230, 0, 0], ..Settings::default() };
         s.save(&path).unwrap();
         assert_eq!(Settings::load(&path), s);
         assert!(!path.with_extension("tmp").exists(), "no half-written file is left");

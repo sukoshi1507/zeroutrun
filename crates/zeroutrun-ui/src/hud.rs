@@ -120,8 +120,8 @@ fn title(f: &mut Frame, game: &Game, w: &Words) {
         f.tri(P { x: ax, y: by + 3 }, P { x: ax, y: by + 13 }, P { x: ax + 7, y: by + 8 }, GOLD);
     }
     text(f, 8, 8, w.ext_hint, SNOW, 1, false);
-    if game.settings.best > 0 {
-        let s = format!("{} {}", w.best, clock(game.settings.best));
+    if game.settings.best_here() > 0 {
+        let s = format!("{} {}", w.best, clock(game.settings.best_here()));
         let bw = width(&s, 1) + 22;
         slash_box(f, f.w - bw - 6, 4, bw, 13, INK);
         text(f, f.w - bw + 6, 7, &s, GOLD, 1, false);
@@ -129,9 +129,9 @@ fn title(f: &mut Frame, game: &Game, w: &Words) {
 }
 
 fn garage(f: &mut Frame, game: &Game, w: &Words) {
-    let labels = [w.paint, w.stats];
+    let labels = [w.track, w.paint, w.stats];
     let paint = usize::from(game.settings.paint) % PAINT_NAMES.len();
-    let values = [PAINT_NAMES[paint], if game.settings.telemetry { w.on } else { w.off }];
+    let values = [game.settings.course.name(), PAINT_NAMES[paint], if game.settings.telemetry { w.on } else { w.off }];
     let (px, py, pw) = (4, 4, 133.max(width(w.new_race, 1) + 24).min(f.w / 2 + 10));
     f.rect(px, py, pw, 107, DEEP);
     f.rect(px, py, pw, 2, PINK);
@@ -151,7 +151,7 @@ fn garage(f: &mut Frame, game: &Game, w: &Words) {
             f.tri(P { x: 7 + pw - 12, y: y + 3 }, P { x: 7 + pw - 12, y: y + 11 }, P { x: 7 + pw - 8, y: y + 7 }, DEEP);
         }
         text(f, vx, y + 4, values[i], fg, 1, false);
-        if i == 0 {
+        if i == 1 {
             slash_box(f, pw - 32, y + 2, 21, 10, DEEP);
             slash_box(f, pw - 30, y + 3, 17, 8, PAINT_SWATCH[paint]);
         }
@@ -163,7 +163,7 @@ fn garage(f: &mut Frame, game: &Game, w: &Words) {
     f.rect(mx, 4, mw, 2, AQUA);
     minimap(f, game, mx + mw / 2, 28, true);
     text(f, mx + 6, 46, w.best, GOLD, 1, false);
-    let best = if game.settings.best > 0 { clock(game.settings.best) } else { "--:--.--".to_owned() };
+    let best = if game.settings.best_here() > 0 { clock(game.settings.best_here()) } else { "--:--.--".to_owned() };
     right_aligned(f, mx + mw - 6, 46, &best, SNOW, 1);
     let by = f.h - 18;
     f.rect(0, by, f.w, 18, DEEP);
@@ -381,7 +381,7 @@ mod tests {
 
     #[test]
     fn every_mode_draws_something_on_both_frames_and_both_languages() {
-        let mut game = Game::new(Settings { best: 83_450, telemetry: true, ..Settings::default() });
+        let mut game = Game::new(Settings { best: [83_450; 3], telemetry: true, ..Settings::default() });
         let mut shots = vec![("title", count(&drawn(&game, 320, 170, Lang::En)))];
         game.tick(10, Keys(Keys::GARAGE));
         game.tick(10, Keys::NONE);

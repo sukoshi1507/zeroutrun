@@ -7,6 +7,7 @@
 //! Units: metres and seconds. A car's side position is measured in half road widths (`-1` and `1` are the road edges).
 
 pub mod contact;
+pub mod course;
 pub mod game;
 pub mod keys;
 pub mod pilot;
@@ -14,6 +15,7 @@ pub mod race;
 pub mod settings;
 pub mod track;
 
+pub use course::{Course, COURSES};
 pub use game::{Cue, Game};
 pub use keys::Keys;
 pub use race::{Mode, Opponent, Race, LAPS, RIVALS};

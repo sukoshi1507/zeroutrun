@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 //! The game as a whole: modes, the 10 ms clock, the keys that move between screens and the garage.
 
+use crate::course::{Course, COURSES};
 use crate::keys::Keys;
 use crate::race::{Mode, Race, GRID_MS, STEP_MS};
 use crate::settings::Settings;
@@ -20,8 +21,8 @@ pub enum Cue {
 
 /// Number of liveries.
 pub const PAINTS: u8 = 6;
-/// Rows of the garage: the livery and the statistics line.
-pub const GARAGE_ROWS: usize = 2;
+/// Rows of the garage: the circuit, the livery and the statistics line.
+pub const GARAGE_ROWS: usize = 3;
 /// A long stall (a stopped process, a slow frame) is not replayed: at most this much game time passes in one tick.
 const MAX_ELAPSED_MS: u32 = 240;
 
@@ -47,9 +48,9 @@ pub struct Game {
 impl Game {
     pub fn new(settings: Settings) -> Self {
         let mut race = Race::new();
-        race.best = settings.best;
+        race.best = settings.best_here();
         let mut game = Self {
-            track: Track::coast(),
+            track: Track::new(settings.course),
             race,
             settings,
             selection: 0,
@@ -81,11 +82,19 @@ impl Game {
 
     /// A paused race that the garage can go back to.
     pub fn can_resume(&self) -> bool {
-        self.saved.as_ref().is_some_and(|s| s.race.mode == Mode::Paused)
+        self.saved.as_ref().is_some_and(|s| s.race.mode == Mode::Paused && s.settings.course == self.settings.course)
+    }
+
+    /// Puts the circuit of the settings under the cars.
+    fn use_course(&mut self) {
+        if self.track.course != self.settings.course {
+            self.track = Track::new(self.settings.course);
+        }
+        self.race.best = self.settings.best_here();
     }
 
     fn new_race(&mut self) {
-        self.race.best = self.settings.best;
+        self.use_course();
         self.race.grid();
         self.leftover = 0;
         self.saved = None;
@@ -108,7 +117,7 @@ impl Game {
             Mode::Racing => {
                 let new_best = r.step(&self.track, keys, &mut self.cues);
                 if new_best {
-                    self.settings.best = self.race.best;
+                    self.settings.best[self.settings.course.index()] = self.race.best;
                     self.save_due = true;
                 }
             }
@@ -119,7 +128,7 @@ impl Game {
     fn open_garage(&mut self) {
         let race = self.race.clone();
         self.saved = Some(Saved { race, settings: self.settings.clone(), leftover: self.leftover });
-        self.race.best = self.settings.best;
+        self.race.best = self.settings.best_here();
         self.race.grid();
         self.leftover = 0;
         self.selection = 0;
@@ -136,6 +145,7 @@ impl Game {
                 self.race = saved.race;
                 self.race.clock = clock;
                 self.leftover = saved.leftover;
+                self.use_course();
             }
         } else if pressed.has(Keys::START) {
             let changed = self.saved.as_ref().is_none_or(|s| s.settings != self.settings);
@@ -159,6 +169,13 @@ impl Game {
         } else if pressed.has(Keys::LEFT | Keys::RIGHT) {
             let dir: i32 = if pressed.has(Keys::LEFT) { -1 } else { 1 };
             if self.selection == 0 {
+                let i = (self.settings.course.index() as i32 + dir).rem_euclid(COURSES.len() as i32) as usize;
+                self.settings.course = Course::from_index(i);
+                // the backdrop of the garage is the circuit that is chosen
+                self.use_course();
+                self.race.timer = 0;
+                self.advance(Keys::NONE);
+            } else if self.selection == 1 {
                 self.settings.paint = (i32::from(self.settings.paint) + dir).rem_euclid(i32::from(PAINTS)) as u8;
             } else {
                 self.settings.telemetry = !self.settings.telemetry;
@@ -333,7 +350,8 @@ mod tests {
         assert_eq!(laps_seen, LAPS);
         assert!(g.race.record && g.race.best == g.race.elapsed);
         assert!(g.take_save(), "a new best time is saved");
-        assert_eq!(g.settings.best, g.race.elapsed);
+        assert_eq!(g.settings.best_here(), g.race.elapsed);
+        assert_eq!(g.settings.best[1..], [0, 0], "the other circuits keep their own record");
         assert!(g.race.lap_time.iter().all(|t| *t > 15_000 && *t < 90_000), "{:?}", g.race.lap_time);
         let total: u32 = g.race.lap_time.iter().sum();
         assert_eq!(total, g.race.elapsed);
@@ -342,7 +360,7 @@ mod tests {
 
     #[test]
     fn a_slower_race_than_the_best_is_not_a_record() {
-        let mut g = Game::new(Settings { best: 1000, ..Settings::default() });
+        let mut g = Game::new(Settings { best: [1000, 0, 0], ..Settings::default() });
         press(&mut g, Keys::START);
         drive(&mut g, 3100, Keys::NONE);
         for _ in 0..(300_000 / 10) {
@@ -361,17 +379,58 @@ mod tests {
         let mut g = Game::new(Settings::default());
         press(&mut g, Keys::GARAGE);
         assert_eq!(g.race.mode, Mode::Garage);
+        press(&mut g, Keys::BRAKE); // down to the livery
         press(&mut g, Keys::RIGHT);
         assert_eq!(g.settings.paint, 1);
         press(&mut g, Keys::GARAGE);
         assert_eq!((g.race.mode, g.settings.paint), (Mode::Title, 0), "C goes back and drops the change");
         press(&mut g, Keys::GARAGE);
+        press(&mut g, Keys::BRAKE);
         press(&mut g, Keys::LEFT);
         assert_eq!(g.settings.paint, PAINTS - 1, "the livery wraps");
         press(&mut g, Keys::START);
         assert_eq!(g.race.mode, Mode::Staging);
         assert!(g.take_save());
         assert_eq!(g.settings.paint, PAINTS - 1);
+    }
+
+    #[test]
+    fn the_garage_changes_the_circuit_and_each_has_its_own_record() {
+        use crate::course::Course;
+        let mut g = Game::new(Settings { best: [61_000, 0, 77_000], ..Settings::default() });
+        press(&mut g, Keys::GARAGE);
+        assert_eq!(g.selection, 0, "the circuit is the first line");
+        press(&mut g, Keys::RIGHT);
+        assert_eq!((g.settings.course, g.track.course, g.race.best), (Course::Harbor, Course::Harbor, 0));
+        press(&mut g, Keys::RIGHT);
+        assert_eq!((g.track.course, g.race.best), (Course::Alpine, 77_000));
+        press(&mut g, Keys::RIGHT);
+        assert_eq!((g.track.course, g.race.best), (Course::Coast, 61_000), "round and round");
+        press(&mut g, Keys::LEFT);
+        assert_eq!(g.track.course, Course::Alpine);
+        // C goes back to what it was, circuit included
+        press(&mut g, Keys::GARAGE);
+        assert_eq!((g.settings.course, g.track.course), (Course::Coast, Course::Coast));
+        // Enter keeps it and starts a race on it
+        press(&mut g, Keys::GARAGE);
+        press(&mut g, Keys::RIGHT);
+        press(&mut g, Keys::START);
+        assert_eq!((g.race.mode, g.track.course), (Mode::Staging, Course::Harbor));
+        assert!(g.take_save());
+    }
+
+    #[test]
+    fn a_paused_race_is_not_resumed_on_another_circuit() {
+        let mut g = Game::new(Settings::default());
+        press(&mut g, Keys::START);
+        drive(&mut g, 5000, Keys::NONE.with(Keys::GAS));
+        press(&mut g, Keys::PAUSE);
+        press(&mut g, Keys::GARAGE);
+        assert!(g.can_resume());
+        press(&mut g, Keys::RIGHT);
+        assert!(!g.can_resume());
+        press(&mut g, Keys::START);
+        assert_eq!(g.race.mode, Mode::Staging, "a new race on the new circuit");
     }
 
     #[test]

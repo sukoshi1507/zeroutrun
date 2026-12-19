@@ -40,9 +40,10 @@ fn map(f: &mut Frame, game: &Game, x: i32, y: i32, w: i32, h: i32) {
         }
     }
     for i in 0..n {
-        let c = if track::tunnel(i) {
+        let course = game.track.course;
+        let c = if course.tunnel(i) {
             AQUA
-        } else if track::bridge(i) {
+        } else if course.bridge(i) {
             GOLD
         } else {
             SNOW

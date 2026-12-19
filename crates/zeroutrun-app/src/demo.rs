@@ -42,7 +42,8 @@ pub fn scene(name: &str, seconds: f32, settings: Settings) -> Option<Game> {
             }
             if name == "tunnel" {
                 // up to the mouth of the tunnel
-                while game.race.dist < 480.0 {
+                let mouth = (0..256).find(|&i| game.track.course.tunnel(i)).unwrap_or(100) as f32 * 5.0 - 40.0;
+                while game.race.dist < mouth {
                     let keys = pilot::keys(&game);
                     game.tick(10, keys);
                 }

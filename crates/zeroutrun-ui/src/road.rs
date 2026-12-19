@@ -6,6 +6,7 @@ use crate::frame::{rgb, Color};
 use crate::gfx::{cross, unit, Gfx, AQUA, GOLD, INK, PINK, SNOW};
 use crate::pose::{RoadEdge, Roadside};
 use zeroutrun_core::track::{self, Track, HALF_ROAD};
+use zeroutrun_core::Course;
 
 const SURFACES: [Color; 8] =
     [rgb(0x38375a), rgb(0x423e62), rgb(0x514966), rgb(0x4c4366), rgb(0x605275), rgb(0x695878), rgb(0x8b6685), rgb(0x826484)];
@@ -30,9 +31,9 @@ pub struct Detail {
 }
 
 /// The tarmac, its kerbs and the grass either side.
-pub fn asphalt(g: &mut Gfx, s: &Roadside, id: usize) {
-    let dark = track::tunnel(id);
-    let water = track::bridge(id);
+pub fn asphalt(g: &mut Gfx, s: &Roadside, id: usize, course: Course) {
+    let dark = course.tunnel(id);
+    let water = course.bridge(id);
     let alt = id & 1;
     let z = s.a.mid.z;
     let far = if z > 98.0 {
@@ -101,8 +102,8 @@ fn rail(g: &mut Gfx, s: &Roadside, side: f32, id: usize) {
 }
 
 /// The viaduct: cables, two towers and a rail on each side.
-pub fn viaduct(g: &mut Gfx, s: &Roadside, id: usize) {
-    let k = track::bridge_offset(id) - 4;
+pub fn viaduct(g: &mut Gfx, s: &Roadside, id: usize, course: Course) {
+    let k = course.bridge_offset(id) - 4;
     let cable = |n: i32| -> f32 {
         if n < 0 {
             13.0 + 3.1 * n as f32
@@ -146,7 +147,7 @@ pub fn viaduct(g: &mut Gfx, s: &Roadside, id: usize) {
 }
 
 /// The tunnel: stone walls, lit ribs, a roof and the portal at its mouth.
-pub fn gallery(g: &mut Gfx, s: &Roadside, id: usize) {
+pub fn gallery(g: &mut Gfx, s: &Roadside, id: usize, course: Course) {
     let rib = id.is_multiple_of(3);
     let (stone, lit) = (rgb(0x34315e), rgb(0x706391));
     let lamp = if id % 6 < 3 { rgb(0x38edf3) } else { rgb(0xff4379) };
@@ -166,7 +167,7 @@ pub fn gallery(g: &mut Gfx, s: &Roadside, id: usize) {
         s.band_at(g, -0.78, -0.28, lamp, 6.235);
         s.band_at(g, 0.28, 0.78, lamp, 6.235);
     }
-    if !track::tunnel(track::wrap(id as i32 - 1)) {
+    if !course.tunnel(track::wrap(id as i32 - 1)) {
         s.crossbar(g, -2.2, 2.2, 6.25, 2.2, stone);
         s.crossbar(g, -2.25, 2.25, 8.3, 0.27, lit);
         s.crossbar(g, -1.0, 1.0, 6.25, 0.22, AQUA);
@@ -269,11 +270,12 @@ pub fn verge(g: &mut Gfx, s: &Roadside, id: usize, track: &Track, detail: &Detai
 
 /// The scenery of a section whose edges are `s`: dispatches to what the section is.
 pub fn section(g: &mut Gfx, s: &Roadside, id: usize, track: &Track, detail: &Detail) {
-    asphalt(g, s, id);
-    if track::bridge(id) {
-        viaduct(g, s, id);
-    } else if track::tunnel(id) {
-        gallery(g, s, id);
+    let course = track.course;
+    asphalt(g, s, id, course);
+    if course.bridge(id) {
+        viaduct(g, s, id, course);
+    } else if course.tunnel(id) {
+        gallery(g, s, id, course);
     } else if id == 0 {
         verge(g, s, id, track, detail);
         finish_gate(g, s);

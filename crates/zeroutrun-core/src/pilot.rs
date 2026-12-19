@@ -27,6 +27,29 @@ mod tests {
     use crate::settings::Settings;
 
     #[test]
+    fn the_pilot_finishes_three_laps_of_every_circuit_on_the_road() {
+        for course in crate::course::COURSES {
+            let mut g = Game::new(Settings { course, ..Settings::default() });
+            g.tick(10, Keys(Keys::START));
+            g.tick(10, Keys::NONE);
+            for _ in 0..310 {
+                g.tick(10, Keys::NONE);
+            }
+            let (mut off, mut total) = (0u32, 0u32);
+            while g.race.mode == Mode::Racing && total < 60_000 {
+                let k = keys(&g);
+                g.tick(10, k);
+                total += 1;
+                off += u32::from(g.race.side.abs() > 1.0);
+            }
+            assert_eq!(g.race.mode, Mode::Results, "{course:?}: not finished after 600 s");
+            assert!(off * 25 < total, "{course:?}: off the road {off} steps of {total}");
+            let best = *g.race.lap_time.iter().min().unwrap();
+            assert!((20_000..35_000).contains(&best), "{course:?}: lap times {:?}", g.race.lap_time);
+        }
+    }
+
+    #[test]
     fn the_pilot_drives_three_laps_on_the_road_at_a_good_pace() {
         let mut g = Game::new(Settings::default());
         g.tick(10, Keys(Keys::START));

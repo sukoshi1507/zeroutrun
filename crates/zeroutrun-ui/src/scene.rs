@@ -10,7 +10,7 @@ use crate::pose::{chassis, follow, from_row, transform_row, Rig, RoadEdge, Roads
 use crate::road::{self, Detail};
 use crate::sky;
 use zeroutrun_core::track::{self, LENGTH, SEGMENT};
-use zeroutrun_core::{Game, Mode, RIVALS};
+use zeroutrun_core::{Course, Game, Mode, RIVALS};
 
 /// How many sections ahead are drawn: 170 m.
 pub const DEPTH: usize = 34;
@@ -66,7 +66,7 @@ fn world(g: &mut Gfx, game: &Game, rig: &Rig) {
             let look = Look {
                 player: false,
                 livery: car::rival_livery(j, usize::from(game.settings.paint)),
-                tunnel: track::tunnel(id),
+                tunnel: track.course.tunnel(id),
                 ..Look::default()
             };
             car::draw(g, &body, look);
@@ -91,7 +91,7 @@ fn world(g: &mut Gfx, game: &Game, rig: &Rig) {
     let look = Look {
         player: true,
         livery: usize::from(game.settings.paint),
-        tunnel: race.in_tunnel(),
+        tunnel: race.in_tunnel(track),
         braking: race.brake,
         flames: (race.boost && racing).then_some(race.elapsed),
     };
@@ -101,7 +101,12 @@ fn world(g: &mut Gfx, game: &Game, rig: &Rig) {
 /// The sky, the road and the cars, without the overlay: the picture of the icon and the backdrop of the screens.
 pub fn render_world(f: &mut Frame, game: &Game) {
     let rig = follow(&game.race, &game.track, f.w, f.h);
-    sky::draw(f, rig.sky_y, rig.cam.dx, rig.cam.dz, rig.roll, rig.view.lens);
+    let draw_sky = match game.track.course {
+        Course::Coast => sky::draw,
+        Course::Harbor => sky::draw_harbor,
+        Course::Alpine => sky::draw_alpine,
+    };
+    draw_sky(f, rig.sky_y, rig.cam.dx, rig.cam.dz, rig.roll, rig.view.lens);
     world(&mut Gfx { f, view: rig.view }, game, &rig);
 }
 
@@ -218,6 +223,32 @@ mod tests {
         g.tick(10, Keys(Keys::START));
         let mut d = Frame::new(320, 170);
         render_dash(&mut d, &g, Info::default());
+    }
+
+    #[test]
+    fn every_circuit_draws_a_whole_lap_and_its_picture_is_its_own() {
+        let mut sigs = Vec::new();
+        for course in zeroutrun_core::COURSES {
+            let mut g = Game::new(Settings { course, ..Settings::default() });
+            g.tick(10, Keys(Keys::START));
+            for _ in 0..330 {
+                g.tick(10, Keys::NONE);
+            }
+            let mut f = Frame::new(320, 170);
+            for step in 0..4000 {
+                let keys = zeroutrun_core::pilot::keys(&g);
+                g.tick(10, keys);
+                if step % 25 == 0 {
+                    render(&mut f, &g, Info::default());
+                    let black = f.pixels().iter().filter(|&&p| p == 0).count();
+                    assert!(black < 320 * 170 / 50, "{course:?} step {step}: {black} black pixels");
+                }
+            }
+            sigs.push(signature(&f));
+        }
+        sigs.sort_unstable();
+        sigs.dedup();
+        assert_eq!(sigs.len(), 3, "three circuits, three pictures");
     }
 
     #[test]
