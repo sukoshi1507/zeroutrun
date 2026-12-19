@@ -16,8 +16,10 @@ pub mod pose;
 pub mod road;
 pub mod road_alpine;
 pub mod road_harbor;
+pub mod road_orbit;
 pub mod scene;
 pub mod sky;
+pub mod sky_orbit;
 pub mod text;
 pub mod title;
 

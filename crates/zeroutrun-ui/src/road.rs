@@ -11,13 +11,16 @@ use zeroutrun_core::track::{self, Track, HALF_ROAD};
 use zeroutrun_core::Course;
 
 /// The tarmac of each circuit (coast, harbour, pass) from the nearest pair of sections to the farthest, light and dark stripe.
-const SURFACES: [[Color; 8]; 3] = [
+const SURFACES: [[Color; 8]; 4] = [
     [rgb(0x38375a), rgb(0x423e62), rgb(0x514966), rgb(0x4c4366), rgb(0x605275), rgb(0x695878), rgb(0x8b6685), rgb(0x826484)],
     [rgb(0x1d1b43), rgb(0x24214b), rgb(0x30295b), rgb(0x332b62), rgb(0x403669), rgb(0x483773), rgb(0x624783), rgb(0x624680)],
     [rgb(0x415474), rgb(0x4b5f7a), rgb(0x587292), rgb(0x5b7190), rgb(0x6984a2), rgb(0x6682a2), rgb(0x849fba), rgb(0x819db7)],
+    // the ring: its deck is drawn by `road_orbit`, which has its own table; this one keeps the lookups total
+    [rgb(0x172943), rgb(0x1e324e), rgb(0x253d60), rgb(0x2a4164), rgb(0x48618a), rgb(0x39597f), rgb(0x506689), rgb(0x59739b)],
 ];
-const TREADS: [[Color; 2]; 3] = [[rgb(0x332f50), rgb(0x393659)], [rgb(0x161638), rgb(0x211e48)], [rgb(0x364863), rgb(0x405472)]];
-const EDGES: [Color; 3] = [rgb(0x302e51), rgb(0x11112f), rgb(0x35405a)];
+const TREADS: [[Color; 2]; 4] =
+    [[rgb(0x332f50), rgb(0x393659)], [rgb(0x161638), rgb(0x211e48)], [rgb(0x364863), rgb(0x405472)], [rgb(0x16213e), rgb(0x142c47)]];
+const EDGES: [Color; 4] = [rgb(0x302e51), rgb(0x11112f), rgb(0x35405a), rgb(0x0c1933)];
 const UNLIT: [Color; 4] = [rgb(0x30294e), rgb(0x282544), rgb(0x151631), rgb(0x252343)];
 const SHOULDER_A: Color = rgb(0xe7916f);
 const SHOULDER_B: Color = rgb(0xffad78);
@@ -34,6 +37,8 @@ fn pavement(course: Course, dark: bool, far: usize, alt: usize) -> Color {
 pub struct Detail {
     /// Draw the optional extras (palms, posts) closer than this, in metres.
     pub far_detail: f32,
+    /// The time of the animated scenery (the pulse of the pads of the ring), in milliseconds.
+    pub time_ms: u32,
 }
 
 /// The tarmac, its kerbs and the grass either side.
@@ -54,7 +59,7 @@ pub fn asphalt(g: &mut Gfx, s: &Roadside, id: usize, course: Course) {
     let ci = course.index();
     if !water && !dark {
         match course {
-            Course::Coast => {
+            Course::Coast | Course::Orbit => {
                 let ground = if id & 2 != 0 { rgb(0x108878) } else { rgb(0x167968) };
                 s.band(g, -4.2, -1.18, ground);
                 s.band(g, 1.18, if id & 64 != 0 { 3.9 } else { 1.72 }, if id & 2 != 0 { rgb(0x1c9d87) } else { rgb(0x18917f) });
@@ -101,7 +106,7 @@ pub fn asphalt(g: &mut Gfx, s: &Roadside, id: usize, course: Course) {
     let city = course == Course::Harbor;
     for side in [-1.0f32, 1.0] {
         let kerb = match course {
-            Course::Coast => {
+            Course::Coast | Course::Orbit => {
                 if alt == 1 {
                     SNOW
                 } else {
@@ -187,7 +192,7 @@ pub fn viaduct(g: &mut Gfx, s: &Roadside, id: usize, course: Course) {
     };
     let tower = k == 0 || k == 16;
     let (sunbeam, steel, shade) = match course {
-        Course::Coast => (rgb(0xff9157), rgb(0xcb3153), rgb(0x852751)),
+        Course::Coast | Course::Orbit => (rgb(0xff9157), rgb(0xcb3153), rgb(0x852751)),
         Course::Harbor => (AQUA, rgb(0xbb399a), rgb(0x462372)),
         Course::Alpine => (SNOW, rgb(0x4270a1), rgb(0x263e65)),
     };
@@ -244,7 +249,7 @@ pub fn gallery(g: &mut Gfx, s: &Roadside, id: usize, course: Course) {
     }
     if !course.tunnel(track::wrap(id as i32 - 1)) {
         match course {
-            Course::Coast => {}
+            Course::Coast | Course::Orbit => {}
             Course::Harbor => road_harbor::portal(g, &s.a),
             Course::Alpine => road_alpine::ridge_portal(g, &s.a),
         }
@@ -377,6 +382,9 @@ pub fn verge(g: &mut Gfx, s: &Roadside, id: usize, track: &Track, detail: &Detai
 /// The scenery of a section whose edges are `s`: dispatches to what the section is.
 pub fn section(g: &mut Gfx, s: &Roadside, id: usize, track: &Track, detail: &Detail) {
     let course = track.course;
+    if course.is_orbit() {
+        return crate::road_orbit::section(g, s, id, track, detail);
+    }
     asphalt(g, s, id, course);
     if course.bridge(id) {
         viaduct(g, s, id, course);

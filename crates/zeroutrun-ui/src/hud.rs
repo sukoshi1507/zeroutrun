@@ -359,7 +359,7 @@ mod tests {
 
     #[test]
     fn every_mode_draws_something_on_both_frames_and_both_languages() {
-        let mut game = Game::new(Settings { best: [83_450; 3], telemetry: true, ..Settings::default() });
+        let mut game = Game::new(Settings { best: [83_450; 4], telemetry: true, ..Settings::default() });
         let mut shots = vec![("title", count(&drawn(&game, 320, 170, Lang::En)))];
         game.tick(10, Keys(Keys::GARAGE));
         game.tick(10, Keys::NONE);

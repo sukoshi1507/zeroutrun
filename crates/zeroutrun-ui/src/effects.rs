@@ -13,7 +13,7 @@ use zeroutrun_core::{Course, Mode, Race};
 /// Rain on the harbour, snow on the alpine pass, nothing on the coast or inside a tunnel. Positions are computed in the
 /// 240x135 space of the original and scaled to the frame.
 pub fn weather(f: &mut Frame, course: Course, race: &Race, in_tunnel: bool) {
-    if course == Course::Coast || in_tunnel {
+    if matches!(course, Course::Coast | Course::Orbit) || in_tunnel {
         return;
     }
     let flakes = course == Course::Alpine;
@@ -56,7 +56,8 @@ pub fn tyre_spray(g: &mut Gfx, body: &Body, course: Course, race: &Race, in_tunn
     if !dirt && !skid && !wet && race.hit <= 0 {
         return;
     }
-    let spark = race.hit > 80;
+    // on the ring the deck throws sparks when a wheel leaves it, not dirt
+    let spark = race.hit > 80 || (dirt && course.is_orbit());
     let n: i32 = if spark {
         11
     } else if dirt {

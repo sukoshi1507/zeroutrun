@@ -6,9 +6,10 @@ use crate::car::{self, Look};
 use crate::frame::{Frame, P};
 use crate::gfx::{Gfx, AQUA, SNOW};
 use crate::hud::{self, Info};
-use crate::pose::{chassis, follow, from_row, transform_row, Rig, RoadEdge, Roadside, ViewRow};
+use crate::pose::{chassis, follow, from_row, from_row_tilted, transform_row, Rig, RoadEdge, Roadside, ViewRow};
 use crate::road::{self, Detail};
-use crate::sky;
+use crate::{road_orbit, sky, sky_orbit};
+use zeroutrun_core::orbit;
 use zeroutrun_core::track::{self, LENGTH, SEGMENT};
 use zeroutrun_core::{Course, Game, Mode, RIVALS};
 
@@ -19,6 +20,7 @@ pub const DEPTH: usize = 34;
 fn world(g: &mut Gfx, game: &Game, rig: &Rig) {
     let (race, track) = (&game.race, &game.track);
     let base = (race.dist / SEGMENT) as i32 - 2;
+    let ring = track.course.is_orbit();
     let mut rows = [ViewRow::default(); DEPTH + 1];
     let mut road = [RoadEdge::default(); DEPTH + 1];
     for (i, row) in rows.iter_mut().enumerate() {
@@ -29,8 +31,16 @@ fn world(g: &mut Gfx, game: &Game, rig: &Rig) {
         if used >= 4 && (rows[used].z < rows[used - 1].z || rows[used].right_x < 0.45) {
             break;
         }
-        road[used] = from_row(&rig.cam, &rows[used], track.at(base + used as i32).bend);
+        road[used] = if ring {
+            from_row_tilted(&rig.cam, &rows[used], orbit::tilt((base + used as i32) as f32))
+        } else {
+            from_row(&rig.cam, &rows[used], track.at(base + used as i32).bend)
+        };
         used += 1;
+    }
+    if ring && used > 0 {
+        // the far ribbon of the ring, under everything that is nearer
+        road_orbit::distant(g, &rig.cam, track, base + used as i32 - 1, road[used - 1]);
     }
 
     // The rivals, the farthest first, with their distance ahead of the player (negative: behind).
@@ -47,7 +57,8 @@ fn world(g: &mut Gfx, game: &Game, rig: &Rig) {
         order[k] = i;
     }
 
-    let detail = Detail { far_detail: 55.0 };
+    let time_ms = if matches!(race.mode, Mode::Title | Mode::Garage) { race.timer } else { race.elapsed };
+    let detail = Detail { far_detail: 55.0, time_ms };
     for i in (0..used.saturating_sub(1)).rev() {
         let id = track::wrap(base + i as i32);
         let s = Roadside { a: road[i], b: road[i + 1] };
@@ -105,12 +116,12 @@ fn world(g: &mut Gfx, game: &Game, rig: &Rig) {
 /// The sky, the road and the cars, without the overlay: the picture of the icon and the backdrop of the screens.
 pub fn render_world(f: &mut Frame, game: &Game) {
     let rig = follow(&game.race, &game.track, f.w, f.h);
-    let draw_sky = match game.track.course {
-        Course::Coast => sky::draw,
-        Course::Harbor => sky::draw_harbor,
-        Course::Alpine => sky::draw_alpine,
-    };
-    draw_sky(f, rig.sky_y, rig.cam.dx, rig.cam.dz, rig.roll, rig.view.lens);
+    match game.track.course {
+        Course::Coast => sky::draw(f, rig.sky_y, rig.cam.dx, rig.cam.dz, rig.roll, rig.view.lens),
+        Course::Harbor => sky::draw_harbor(f, rig.sky_y, rig.cam.dx, rig.cam.dz, rig.roll, rig.view.lens),
+        Course::Alpine => sky::draw_alpine(f, rig.sky_y, rig.cam.dx, rig.cam.dz, rig.roll, rig.view.lens),
+        Course::Orbit => sky_orbit::draw(f, &sky_orbit::view(game, &rig)),
+    }
     world(&mut Gfx { f, view: rig.view }, game, &rig);
 }
 
@@ -254,14 +265,16 @@ mod tests {
                 if step % 25 == 0 {
                     render(&mut f, &g, Info::default());
                     let black = f.pixels().iter().filter(|&&p| p == 0).count();
-                    assert!(black < 320 * 170 / 50, "{course:?} step {step}: {black} black pixels");
+                    // space is black by nature: only the circuits with a sky of colour must have no hole in it
+                    let allowed = if course.is_orbit() { 320 * 170 * 3 / 5 } else { 320 * 170 / 50 };
+                    assert!(black < allowed, "{course:?} step {step}: {black} black pixels");
                 }
             }
             sigs.push(signature(&f));
         }
         sigs.sort_unstable();
         sigs.dedup();
-        assert_eq!(sigs.len(), 3, "three circuits, three pictures");
+        assert_eq!(sigs.len(), zeroutrun_core::COURSES.len(), "one picture for each circuit");
     }
 
     #[test]

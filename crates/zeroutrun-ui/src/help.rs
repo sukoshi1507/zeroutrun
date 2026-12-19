@@ -719,7 +719,7 @@ mod tests {
     const BPMS: [f32; 3] = [90.0, 112.5, 140.0];
 
     fn game() -> Game {
-        Game::new(Settings { best: [83_450, 0, 91_000], ..Settings::default() })
+        Game::new(Settings { best: [83_450, 0, 91_000, 70_000], ..Settings::default() })
     }
 
     /// Times in the start, the middle and the end of every scene.

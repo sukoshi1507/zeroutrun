@@ -227,7 +227,7 @@ mod tests {
     use zeroutrun_core::Settings;
 
     fn game_at(clock: u32) -> Game {
-        let mut g = Game::new(Settings { best: [83_450; 3], ..Settings::default() });
+        let mut g = Game::new(Settings { best: [83_450; 4], ..Settings::default() });
         g.race.clock = clock;
         g
     }
