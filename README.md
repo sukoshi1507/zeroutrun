@@ -21,6 +21,7 @@ hills, the Neon Harbor by night, the Alpine Pass in the snow), through tunnels a
 | Esc | pause; then back to the title; then quit |
 | C | garage (circuit, livery, statistics line) |
 | H (or Fn+H) | the help, shown as a demo (from the title, the garage, the pause or the results): Esc, Enter or H closes it, A / F skip a scene |
+| F2 | language: English, French, Japanese, Chinese (kept; Japanese and Chinese need the package fonts-noto-cjk) |
 | E | external screen of the display kit on / off (see below) |
 | M | sound on / off |
 | R | restart the race |
