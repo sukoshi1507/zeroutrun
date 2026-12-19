@@ -179,6 +179,7 @@ fn title_pieces(f: &mut Frame, game: &Game, w: &Words, lang: Lang) {
     scroller(f, clock_ms, lang, by - 12);
 
     text(f, 8, 8, w.ext_hint, SNOW, 1, false);
+    text(f, 8, 18, w.help_hint, SNOW, 1, false);
     let best = game.settings.best_here();
     if best > 0 {
         let mut line = Line { buf: [0; 48], len: 0 };
