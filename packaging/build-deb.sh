@@ -37,7 +37,7 @@ cat > "$STAGE/usr/share/APPLaunch/applications/$APP.desktop" <<DESKTOP
 [Desktop Entry]
 Type=Application
 Name=ZerOutrun
-Comment=A road race on three circuits
+Comment=A road race on four circuits
 Exec=/usr/bin/$APP
 Icon=share/images/$APP.png
 Terminal=false
@@ -58,13 +58,13 @@ Installed-Size: ${SIZE}
 Section: games
 Priority: optional
 Recommends: pipewire-bin | alsa-utils, fonts-noto-cjk
-Description: A road race on three circuits
+Description: A road race on four circuits
  An arcade race for the CardputerZero: three laps against five rivals on the
- Sunset Coast (with hills), the Neon Harbor or the Alpine Pass, through tunnels
- and over viaducts, with a boost gauge, a best time per circuit and music
- written on the device. A port of Sunset Rush in Rust, drawn by a software
- renderer. French, English, Japanese and Chinese (fonts-noto-cjk). Statically
- linked Rust build, no network access.
+ Sunset Coast (with hills), the Neon Harbor, the Alpine Pass or the Solar Orbit
+ ring in space, through tunnels and over viaducts, with a boost gauge, a best
+ time per circuit and music written on the device. A port of Sunset Rush in
+ Rust, drawn by a software renderer. French, English, Japanese and Chinese
+ (fonts-noto-cjk). Statically linked Rust build, no network access.
 CONTROL
 mkdir -p "$ROOT/dist"
 dpkg-deb --root-owner-group --build "$STAGE" "$OUT"

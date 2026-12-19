@@ -6,7 +6,7 @@ the external screen. The name is a wink to Sega's OutRun: no code, picture, soun
 
 ## Layout
 
-- `crates/zeroutrun-core`: `course` (the three circuits: tunnels, viaducts, ids), `track` (a circuit and its formulas, per course), `race` (state and one 10 ms step), `contact` (cars touching),
+- `crates/zeroutrun-core`: `course` (the four circuits: tunnels, viaducts, ids), `track` (a circuit and its formulas, per course), `race` (state and one 10 ms step), `contact` (cars touching),
   `game` (modes, the fixed clock, garage, cues), `settings` (the file), `keys`, `pilot` (a driver for tests, demos, benchmarks).
 - `crates/zeroutrun-ui`: `title` (the title overlay, demoscene style, by an agent), `effects` (rain, snow, tyre spray, by an agent), `help` (the help demo: five scenes on the bars of the title piece, written by an agent), `frame` (RGB565 frame and the fixed-point triangle rasteriser), `gfx` (3D faces, near-plane clip),
   `pose` (chase camera, road sections), `sky`, `road` (tarmac, rails, viaduct, tunnel, cliffs, palms), `car`, `hud` (title,

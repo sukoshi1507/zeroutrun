@@ -37,15 +37,15 @@
     "locales": {
       "fr": {
         "title": "ZerOutrun",
-        "summary": "Trois circuits, des collines, cinq rivaux et une musique écrite sur l'appareil"
+        "summary": "Quatre circuits, des collines, cinq rivaux et une musique écrite sur l'appareil"
       },
       "ja": {
         "title": "ZerOutrun",
-        "summary": "3つのコース、起伏、5台のライバル、本体で生成される音楽"
+        "summary": "4つのコース、起伏、5台のライバル、本体で生成される音楽"
       },
       "zh-CN": {
         "title": "ZerOutrun",
-        "summary": "三条赛道、起伏路面、五名对手，音乐由设备现场生成"
+        "summary": "四条赛道、起伏路面、五名对手，音乐由设备现场生成"
       }
     }
   },

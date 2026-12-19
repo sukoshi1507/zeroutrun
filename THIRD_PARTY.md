@@ -3,8 +3,8 @@
 ## Sunset Rush (the game this is a port of)
 
 ZerOutrun is a port, in Rust, of [Sunset Rush](https://github.com/gogoag/sunset_rush) by gogoag (MIT), read at commit
-`3288c2726b8201b5887f26135da3833f568fc569` (2026-12-19). Three of its four circuits are ported (Sunset Coast, Neon Harbor, Alpine
-Pass), at its lowest level of road drawing plus the static scenery of its SHADER level. Solar Orbit is ported with its deck, pads and sky (the converted
+`3288c2726b8201b5887f26135da3833f568fc569` (2026-12-19). All four of its circuits are ported (Sunset Coast, Neon Harbor, Alpine
+Pass, Solar Orbit); the first three at its lowest level of road drawing plus the static scenery of its SHADER level. Solar Orbit is ported with its deck, pads and sky (the converted
 assets are in `crates/zeroutrun-ui/assets`, made by `tools/convert_orbit_assets.py`). Not ported: the optical effects of the SHADER level (shadows, lens flares, reflections, rain, heat haze); the Xtensa assembly for the
 ESP32-S3. The hills of the Sunset Coast are not from the original: they are new.
 
