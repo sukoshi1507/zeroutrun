@@ -3,7 +3,7 @@
 //! give a few seconds of automatic boost. This file is the geometry and the rules of the pads; the picture is in `zeroutrun-ui`.
 
 use crate::track::{wrap, TrackPoint, COUNT, SEGMENT};
-use crate::limit;
+use crate::{limit, mix};
 
 /// The ring is an ellipse of this ratio between its long and short axes.
 const RATIO: f32 = 1.85;
@@ -106,6 +106,27 @@ pub fn pulse_section(time: u32) -> usize {
     (time / 95) as usize % PAD_SECTIONS
 }
 
+/// Radius of the disc of the sun on the picture, in texels of the sky (the planet's limb is measured in the same texels).
+pub const SUN_RADIUS: f32 = 7.0;
+
+/// Signed angular clearance of the sun from the limb of the planet, in texels of the sky: the nearby globe has a small parallax
+/// against the distant star, limited to a few degrees even at the extreme ends of the ellipse. Negative: the sun is behind the planet.
+pub fn clearance(points: &[TrackPoint; COUNT], distance: f32) -> f32 {
+    let lap = COUNT as f32 * SEGMENT;
+    let section = (distance - (distance / lap).floor() * lap) / SEGMENT;
+    let i = section.floor() as i32;
+    let (a, b) = (&points[wrap(i)], &points[wrap(i + 1)]);
+    let t = section - i as f32;
+    let (z, x) = (mix(a.z, b.z, t), mix(a.x, b.x, t));
+    limit(3.3 + 0.073 * z - 0.024 * x, -12.0, 9.0)
+}
+
+/// How much of the sun is in the light of day, 0 (eclipse) to 1: a smooth approximation of the area of a disc above a straight limb.
+pub fn daylight(points: &[TrackPoint; COUNT], distance: f32) -> f32 {
+    let t = limit(0.5 + clearance(points, distance) / (2.0 * SUN_RADIUS), 0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
+}
+
 /// How the drift of the car in a bend is reduced by the banking: the deck holds the car through both fast bends, leaving enough
 /// steering to change lanes even at full pad speed.
 pub fn drift_factor(section: f32) -> f32 {
@@ -175,6 +196,21 @@ mod tests {
         for pad in PADS {
             assert!(pad_under((pad.start as f32 + 1.0) * SEGMENT, pad.lane).is_some(), "{pad:?}");
         }
+    }
+
+    #[test]
+    fn there_is_an_eclipse_and_a_sunrise_every_lap() {
+        let p = build();
+        let day: Vec<f32> = (0..COUNT).map(|i| daylight(&p, i as f32 * SEGMENT)).collect();
+        let (lo, hi) = (day.iter().cloned().fold(f32::MAX, f32::min), day.iter().cloned().fold(f32::MIN, f32::max));
+        assert!(lo < 0.05 && hi > 0.95, "the sun is hidden by the planet somewhere and in full light elsewhere: {lo} {hi}");
+        assert!(day.iter().all(|d| (0.0..=1.0).contains(d)));
+        assert!((daylight(&p, 10.0) - daylight(&p, 10.0 + COUNT as f32 * SEGMENT)).abs() < 1e-6, "the lap wraps");
+        // the sunrise is gradual: no jump between two sections
+        for i in 0..COUNT {
+            assert!((day[i] - day[(i + 1) % COUNT]).abs() < 0.4, "section {i}");
+        }
+        assert!(clearance(&p, 0.0) >= -12.0 && clearance(&p, 640.0) <= 9.0);
     }
 
     #[test]

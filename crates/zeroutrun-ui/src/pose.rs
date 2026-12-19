@@ -5,6 +5,8 @@
 use crate::frame::Color;
 use crate::gfx::{unit, Gfx, Projection, V};
 use crate::{frame::P, gfx::nearest};
+use zeroutrun_core::orbit::{self, Tilt};
+use zeroutrun_core::track::SEGMENT;
 use zeroutrun_core::{limit, track::TrackPoint, Mode, Race, Track, HALF_ROAD};
 
 /// A rotation of the world into the camera: heading (`dx`, `dz`), pitch and roll, from a position.
@@ -81,6 +83,15 @@ pub fn from_row(cam: &Camera, row: &ViewRow, bend: f32) -> RoadEdge {
     }
 }
 
+/// A section of the banked ring: the deck is tilted across by `tilt`, the way up leans with it.
+pub fn from_row_tilted(cam: &Camera, row: &ViewRow, tilt: Tilt) -> RoadEdge {
+    RoadEdge {
+        mid: cam.rotate(row.x, row.y, row.z),
+        across: cam.rotate(row.right_x * tilt.c, HALF_ROAD * tilt.s, row.right_z * tilt.c),
+        up: cam.rotate(row.right_x * tilt.s / HALF_ROAD, -tilt.c, row.right_z * tilt.s / HALF_ROAD),
+    }
+}
+
 /// The stretch of road between two sections.
 #[derive(Clone, Copy)]
 pub struct Roadside {
@@ -132,6 +143,10 @@ pub struct Rig {
     /// Where the horizon is, in pixels, and how it is tilted.
     pub sky_y: i32,
     pub roll: f32,
+    /// The pitch of the camera and the heading of the sky (the ring's sky follows the tangent of the road, not the shaking camera).
+    pub pitch: f32,
+    pub sky_dx: f32,
+    pub sky_dz: f32,
 }
 
 /// Tangential chase rig. The camera follows a short arc around the car while looking further into the corner. Body and
@@ -145,18 +160,34 @@ pub fn follow(race: &Race, track: &Track, w: i32, h: i32) -> Rig {
     let speed = if title { 0.63 } else { limit(race.speed / 65.0, 0.0, 1.0) };
     let turn = limit(p.bend * 12.5, -0.85, 1.0);
     let steer = speed * race.steering;
-    let orbit = if title { 0.53 * (0.00062 * race.timer as f32).cos() } else { 0.274 * turn * speed + 0.070 * steer };
+    // the ring: a banked deck. The camera swings less, rolls with the bank and keeps the eye above the tilted road.
+    let ring = track.course.is_orbit();
+    let tilt = if ring { orbit::tilt(race.dist / SEGMENT) } else { Tilt { c: 1.0, s: 0.0 } };
+    let orbit = if title {
+        0.53 * (0.00062 * race.timer as f32).cos()
+    } else if ring {
+        -0.095 * turn * speed + 0.025 * steer
+    } else {
+        0.274 * turn * speed + 0.070 * steer
+    };
     // Counter the swing of the bumper, keeping both tyres clear of the HUD.
-    let pan = if title { -0.17 * orbit } else { 0.14 * orbit + ahead.bend * 0.12 - race.side * 0.032 - steer * 0.022 };
+    let pan = if title {
+        -0.17 * orbit
+    } else if ring {
+        0.065 * turn * speed - race.side * 0.026
+    } else {
+        0.14 * orbit + ahead.bend * 0.12 - race.side * 0.032 - steer * 0.022
+    };
     let back = if title { 7.12 } else { 6.82 + 0.18 * speed };
     let along = back * orbit.cos();
     let side = race.side * HALF_ROAD;
-    let roll = -0.042 * turn * speed - 0.016 * steer;
+    let roll = (if ring { -0.49 * tilt.s / tilt.c } else { 0.0 }) - 0.042 * turn * speed - 0.016 * steer;
     let cr = 1.0 / (1.0 + roll * roll).sqrt();
     let eye = if title { 1.67 } else { 2.30 + 0.14 * speed };
     let swing = back * orbit.sin();
-    let lateral = limit(side + swing, -8.25, 8.25);
-    let yaw = pan - (lateral - side).atan2(along);
+    let sr = roll * cr;
+    let lateral = if ring { side * tilt.c + swing - eye * sr } else { limit(side + swing, -8.25, 8.25) };
+    let yaw = pan - (if ring { swing } else { lateral - side }).atan2(along);
     let (u, vv) = (yaw.sin(), yaw.cos());
     let rise = track.grade(race.dist);
     // The camera follows only part of the slope (the original follows almost all of it, so the car stays flat on screen): on a
@@ -166,13 +197,13 @@ pub fn follow(race: &Race, track: &Track, w: i32, h: i32) -> Rig {
     let cp = 1.0 / (1.0 + pitch * pitch).sqrt();
     let cam = Camera {
         x: p.x - along * p.dx + p.dz * lateral,
-        y: p.y - along * rise - side * bank(p.bend) + eye,
+        y: p.y - along * rise - side * (if ring { tilt.s } else { bank(p.bend) }) + eye * (if ring { cr } else { 1.0 }),
         z: p.z - along * p.dz - p.dx * lateral,
         dx: p.dx * vv + p.dz * u,
         dz: p.dz * vv - p.dx * u,
         sp: pitch * cp,
         cp,
-        sr: roll * cr,
+        sr,
         cr,
     };
     let mut shake = 0;
@@ -186,19 +217,27 @@ pub fn follow(race: &Race, track: &Track, w: i32, h: i32) -> Rig {
     let sx = w as f32 / 240.0;
     let lens = (if title { 140.0 } else { 133.0 - 6.0 * speed - limit((race.speed - 62.0) * 0.70, 0.0, 11.0) }) * sx;
     let cx = if garage { nearest(179.0 * sx) } else { w / 2 + shake };
-    let cy = h - nearest((135.0 - ((if title { 61 } else { 49 }) + bounce) as f32) * sx);
+    // the ring has its picture 9 px lower (the original does the same): the bank swings the horizon
+    let cy = h - nearest((135.0 - ((if title { 61 } else { 49 + if ring { 9 } else { 0 } }) + bounce) as f32) * sx);
     let view = Projection { lens, cx, cy };
     let sky_y = view.cy + nearest(pitch * view.lens / cam.cr);
-    Rig { cam, view, sky_y, roll }
+    let (sky_dx, sky_dz) = if title { (cam.dx, cam.dz) } else { (p.dx, p.dz) };
+    Rig { cam, view, sky_y, roll, pitch, sky_dx, sky_dz }
 }
 
 /// Where a car at `d` metres along the lap and `side` across the road is, as a body in camera space.
 pub fn chassis(race: &Race, track: &Track, cam: &Camera, d: f32, side: f32, player: bool) -> Body {
     let p = track.sample(d);
     let r = transform_row(&p, cam);
-    let s = from_row(cam, &r, p.bend);
+    let ring = track.course.is_orbit();
+    let section = d / SEGMENT;
+    let s = if ring { from_row_tilted(cam, &r, orbit::tilt(section)) } else { from_row(cam, &r, p.bend) };
     let right = unit(s.across);
-    let pitch = track.grade(d);
+    let mut pitch = track.grade(d);
+    if ring {
+        // the car on the side of a banked deck leans along the climb of the bank
+        pitch -= side * HALF_ROAD * (orbit::tilt(section + 1.0).s - orbit::tilt(section - 1.0).s) / (2.0 * SEGMENT);
+    }
     let forward = cam.rotate(-r.right_z / HALF_ROAD, -pitch, r.right_x / HALF_ROAD);
     let up = unit(crate::gfx::cross(right, forward));
     let forward = crate::gfx::cross(up, right);
