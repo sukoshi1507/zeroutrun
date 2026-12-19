@@ -28,6 +28,11 @@ tunnel under the cliffs and over a viaduct. A port in Rust of [Sunset Rush](http
 Leaving the road (the white and pink kerbs) costs speed; hitting a rail or a car costs more. The best time of the circuit is
 kept in `~/.config/zeroutrun/settings.ini`.
 
+## Music
+
+The music is not recorded: a small neural network (that of ZeroAIComposer) writes a piece on the device. The title has its own
+Synthwave piece; each race has a new one, in a style that drives, written while you drive the one before. M turns all sound off.
+
 ## External screen
 
 With the display kit on the EXT header, **E** puts the game on the external screen (320x240, the road without the gauges) and

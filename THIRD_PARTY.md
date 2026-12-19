@@ -49,6 +49,13 @@ SOFTWARE.
 `crates/zeroutrun-app/src` are the files of the other ZeroStack apps (MIT, sukoshi1507), taken from
 `ZeroAIComposer/crates/zerostack-platform`.
 
+## Music
+
+`zeroaicomposer-core` ([ZeroAIComposer](https://github.com/sukoshi1507/zeroaicomposer), MIT, sukoshi1507), release 0.9.1, pinned
+by commit: its network writes the melodies, its band and its synthesiser play them. The weights of the network were trained
+by its author on freely licensed pieces and on the owner's own choice of others, see that project's `THIRD_PARTY.md`.
+Nothing from Synthesis (AGPL-3.0) is used.
+
 ## External screen
 
 `crates/zeroutrun-ext` (`panel.rs`, `power.rs`, `hardware.rs`) comes from ZeroTivi (MIT, sukoshi1507), which took the panel

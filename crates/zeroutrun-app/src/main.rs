@@ -21,6 +21,7 @@ mod gh0st;
 mod input;
 mod keymap;
 mod log;
+mod music;
 mod screenshot;
 mod stats;
 
@@ -160,6 +161,16 @@ fn autoplay_keys(game: &Game) -> Keys {
     }
 }
 
+/// A seed for the music: from the system, else from the clock.
+fn random_seed() -> u64 {
+    use std::io::Read;
+    let mut b = [0u8; 8];
+    match std::fs::File::open("/dev/urandom").and_then(|mut f| f.read_exact(&mut b)) {
+        Ok(()) => u64::from_ne_bytes(b),
+        Err(_) => std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(1, |d| d.as_nanos() as u64),
+    }
+}
+
 /// What the built-in screen says about the external one.
 fn note_of(ext: &ext::Ext, now: Instant) -> ExtNote {
     match ext.phase() {
@@ -215,6 +226,7 @@ fn run(lang: Lang, autoplay: bool) {
     let mut big = Frame::new(zeroutrun_ext::W as i32, zeroutrun_ext::H as i32);
     let mut bytes = Vec::new();
     let mut keys = keymap::Input::default();
+    let mut jukebox = music::Jukebox::start(random_seed());
     let mut sound = audio::Output::with_error_file(log_path().map(|p| p.with_file_name("player.err")));
     let mut stats = stats::Stats::default();
     let mut router = ();
@@ -308,7 +320,7 @@ fn run(lang: Lang, autoplay: bool) {
                     boost: r.boost,
                     grass: racing && r.side.abs() > 1.0,
                 };
-                sound.update(now, &cues, drive);
+                sound.update(now, &cues, drive, jukebox.track(game.race.mode));
                 if game.take_save() {
                     if let Some(path) = &settings_file {
                         if let Err(e) = game.settings.save(path) {
@@ -353,7 +365,7 @@ fn run(lang: Lang, autoplay: bool) {
             dirty = false;
             shell.link.awake(game.race.mode == Mode::Racing);
         }
-        for note in sound.take_notes() {
+        for note in jukebox.take_notes().into_iter().chain(sound.take_notes()) {
             log.line(&note);
         }
         if let Some(mut line) = stats.report(Instant::now(), game.race.mode) {

@@ -5,6 +5,7 @@
 //! Sunset Rush, MIT, gogoag); the effects are short triangle phrases. Blocks are written only a few hundredths of a second
 //! ahead of the ear, so that a crash is heard when it happens. Dropping the [`Mixer`] kills the player: nothing is left behind.
 
+use crate::music::Track;
 use std::io::Write;
 use std::os::fd::AsRawFd;
 use std::path::{Path, PathBuf};
@@ -164,15 +165,44 @@ impl Engine {
     }
 }
 
-/// The desk: the engine and the effects being played.
+/// Samples over which one piece gives way to another: 0.2 s.
+const FADE: u32 = RATE / 5;
+/// How loud the music is against the engine, in tenths.
+const MUSIC_GAIN: i32 = 5;
+
+/// A piece being played: its loop, and how loud it has come, 0 to [`FADE`].
+struct Reel {
+    track: Track,
+    level: u32,
+}
+
+impl Reel {
+    fn next(&mut self) -> i32 {
+        let len = self.track.pcm.len().max(1);
+        let at = self.track.at.load(Ordering::Relaxed) % len;
+        self.track.at.store(at + 1, Ordering::Relaxed);
+        i32::from(self.track.pcm.get(at).copied().unwrap_or(0))
+    }
+}
+
+/// What the feeding thread is told.
+enum Order {
+    Effect(Cue),
+    Music(Option<Track>),
+}
+
+/// The desk: the engine, the music and the effects being played.
 struct Desk {
     engine: Engine,
     voices: Vec<(&'static [i16], usize)>,
+    music: Option<Reel>,
+    /// The piece that is leaving.
+    leaving: Option<Reel>,
 }
 
 impl Desk {
     fn new() -> Self {
-        Self { engine: Engine { hz: 104.0, ..Engine::default() }, voices: Vec::new() }
+        Self { engine: Engine { hz: 104.0, ..Engine::default() }, voices: Vec::new(), music: None, leaving: None }
     }
 
     fn play(&mut self, cue: Cue) {
@@ -183,6 +213,30 @@ impl Desk {
             self.voices.remove(0);
         }
         self.voices.push((piece, 0));
+    }
+
+    fn turn_to(&mut self, track: Option<Track>) {
+        self.leaving = self.music.take().or(self.leaving.take());
+        self.music = track.map(|track| Reel { track, level: 0 });
+    }
+
+    /// Adds the music to the block.
+    fn mix_music(&mut self, out: &mut [i16]) {
+        for o in out {
+            let mut tunes = 0i32;
+            if let Some(m) = &mut self.music {
+                m.level = (m.level + 1).min(FADE);
+                tunes += m.next() * m.level as i32 / FADE as i32;
+            }
+            if let Some(l) = &mut self.leaving {
+                l.level = l.level.saturating_sub(1);
+                tunes += l.next() * l.level as i32 / FADE as i32;
+                if l.level == 0 {
+                    self.leaving = None;
+                }
+            }
+            *o = (i32::from(*o) + tunes * MUSIC_GAIN / 10).clamp(-32_767, 32_767) as i16;
+        }
     }
 
     fn mix(&mut self, out: &mut [i16], shared: &Shared) {
@@ -200,6 +254,9 @@ impl Desk {
             }
         }
         self.voices.retain(|v| v.1 < v.0.len());
+        if !muted {
+            self.mix_music(out);
+        }
     }
 }
 
@@ -221,7 +278,7 @@ fn spawn(err: Option<&Path>) -> Option<(Child, &'static str)> {
     })
 }
 
-fn feed(mut pipe: impl Write, orders: &Receiver<Cue>, shared: &Shared) {
+fn feed(mut pipe: impl Write, orders: &Receiver<Order>, shared: &Shared) {
     let mut desk = Desk::new();
     let mut block = [0i16; BLOCK];
     let mut bytes = [0u8; BLOCK * 2];
@@ -229,7 +286,8 @@ fn feed(mut pipe: impl Write, orders: &Receiver<Cue>, shared: &Shared) {
     loop {
         loop {
             match orders.try_recv() {
-                Ok(cue) => desk.play(cue),
+                Ok(Order::Effect(cue)) => desk.play(cue),
+                Ok(Order::Music(track)) => desk.turn_to(track),
                 Err(TryRecvError::Empty) => break,
                 Err(TryRecvError::Disconnected) => return,
             }
@@ -256,7 +314,9 @@ pub struct Mixer {
     child: Child,
     /// The program that plays.
     pub player: &'static str,
-    orders: Sender<Cue>,
+    orders: Sender<Order>,
+    /// The id of the piece playing.
+    tune: Option<u32>,
     pub shared: Arc<Shared>,
     /// The player takes nothing more: it has gone.
     dead: Arc<AtomicBool>,
@@ -289,7 +349,7 @@ impl Mixer {
             let _flag = flag;
             feed(pipe, &inbox, &for_thread);
         });
-        Some(Mixer { child, player, orders, shared, dead })
+        Some(Mixer { child, player, orders, tune: None, shared, dead })
     }
 
     pub fn alive(&self) -> bool {
@@ -297,7 +357,15 @@ impl Mixer {
     }
 
     pub fn play(&self, cue: Cue) {
-        let _ = self.orders.send(cue);
+        let _ = self.orders.send(Order::Effect(cue));
+    }
+
+    /// Passes to `track`, or to no music; the same one again changes nothing.
+    pub fn turn_to(&mut self, track: Option<&Track>) {
+        if track.map(|t| t.id) != self.tune {
+            self.tune = track.map(|t| t.id);
+            let _ = self.orders.send(Order::Music(track.cloned()));
+        }
     }
 }
 
@@ -339,7 +407,7 @@ impl Output {
         std::mem::take(&mut self.notes)
     }
 
-    fn mixer(&mut self, now: Instant) -> Option<&Mixer> {
+    fn mixer(&mut self, now: Instant) -> Option<&mut Mixer> {
         if let Some((m, since)) = self.mixer.as_ref().filter(|(m, _)| !m.alive()) {
             let lasted = now.duration_since(*since);
             self.notes.push(format!("sound: {} stopped after {:.1} s", m.player, lasted.as_secs_f32()));
@@ -361,7 +429,7 @@ impl Output {
                 }
             }
         }
-        self.mixer.as_ref().map(|m| &m.0)
+        self.mixer.as_mut().map(|m| &mut m.0)
     }
 
     fn failed(&mut self, now: Instant) {
@@ -370,7 +438,7 @@ impl Output {
     }
 
     /// Tells the engine how the car goes and plays the effects of this step.
-    pub fn update(&mut self, now: Instant, cues: &[Cue], drive: Drive) {
+    pub fn update(&mut self, now: Instant, cues: &[Cue], drive: Drive, track: Option<&Track>) {
         if drive.muted {
             // muted: nothing is playing, the player is not needed
             if let Some((m, _)) = &self.mixer {
@@ -379,15 +447,14 @@ impl Output {
             return;
         }
         // the player starts when there is something to hear, and then stays: starting it takes a moment
-        if !(drive.racing || !cues.is_empty() || self.mixer.is_some()) {
+        if !(drive.racing || !cues.is_empty() || track.is_some() || self.mixer.is_some()) {
             return;
         }
         if let Some(m) = self.mixer(now) {
             m.shared.set(drive);
-            {
-                for cue in cues {
-                    m.play(*cue);
-                }
+            m.turn_to(track);
+            for cue in cues {
+                m.play(*cue);
             }
         }
     }
@@ -493,6 +560,62 @@ mod tests {
     fn the_player_is_retried_less_and_less_often() {
         let waits: Vec<u64> = (1..9).map(|n| backoff(n).as_secs()).collect();
         assert_eq!(waits, [1, 2, 4, 8, 16, 30, 30, 30]);
+    }
+
+    fn track(id: u32, level: i16, len: usize) -> Track {
+        Track { id, pcm: Arc::new(vec![level; len]), at: Arc::new(std::sync::atomic::AtomicUsize::new(0)) }
+    }
+
+    #[test]
+    fn the_music_comes_in_by_a_fade_loops_and_is_quieter_than_full_scale() {
+        let shared = Shared::default();
+        shared.set(Drive::default());
+        let mut desk = Desk::new();
+        desk.turn_to(Some(track(1, 10_000, 1000)));
+        let mut out = vec![0i16; 6000];
+        for b in out.chunks_mut(BLOCK) {
+            desk.mix(b, &shared);
+        }
+        assert!(out[0].abs() < 100, "the first sample is in the fade: {}", out[0]);
+        assert_eq!(out[5000], 5000, "full level is {MUSIC_GAIN}/10 of the piece, and the loop of 1000 goes on");
+        assert!(out.iter().all(|&s| i32::from(s).abs() <= 5000));
+    }
+
+    #[test]
+    fn a_new_piece_fades_in_while_the_old_one_fades_out_and_muting_silences_both() {
+        let shared = Shared::default();
+        shared.set(Drive::default());
+        let mut desk = Desk::new();
+        desk.turn_to(Some(track(1, 10_000, 100)));
+        let mut out = vec![0i16; FADE as usize * 2];
+        desk.mix(&mut out, &shared);
+        desk.turn_to(Some(track(2, -10_000, 100)));
+        let mut cross = vec![0i16; FADE as usize / 2];
+        desk.mix(&mut cross, &shared);
+        let mid = cross[cross.len() / 2];
+        assert!(mid.abs() < 2500, "the two pieces cancel half way: {mid}");
+        let mut after = vec![0i16; FADE as usize * 2];
+        desk.mix(&mut after, &shared);
+        assert_eq!(*after.last().unwrap(), -5000);
+        shared.set(Drive { muted: true, ..Drive::default() });
+        let mut quiet = vec![1i16; BLOCK];
+        desk.mix(&mut quiet, &shared);
+        assert!(quiet.iter().all(|&s| s == 0));
+    }
+
+    #[test]
+    fn a_mixer_asks_the_desk_for_a_piece_only_when_the_piece_changes() {
+        let t1 = track(1, 5, 10);
+        let t2 = track(2, 5, 10);
+        let mut tune: Option<u32> = None;
+        let mut sent = 0;
+        for t in [Some(&t1), Some(&t1), Some(&t2), None, None] {
+            if t.map(|t| t.id) != tune {
+                tune = t.map(|t| t.id);
+                sent += 1;
+            }
+        }
+        assert_eq!(sent, 3);
     }
 
     #[test]

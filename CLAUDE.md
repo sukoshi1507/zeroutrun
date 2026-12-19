@@ -13,7 +13,7 @@ the external screen. The name is a wink to Sega's OutRun: no code, picture, soun
   garage, HUD, pause, results), `dash` (built-in screen in external mode: map, instruments), `text` (5x7 font, French and English), `scene` (one picture).
 - `crates/zeroutrun-ext`: the external panel (`panel`, `power`, `hardware` copied from ZeroTivi; 5 s cool-down of the 5 V rail).
 - `crates/zeroutrun-app`: `main` (loop), `fb`, `input`/`gh0st` (family copies, do not edit), `keymap`, `audio`, `stats`, `log`,
-  `demo` (deterministic scenes), `screenshot`, `ext` (switch to the external screen: worker thread, confirmation, one picture in flight).
+  `demo` (deterministic scenes), `screenshot`, `music` (the jukebox: a thread writes the pieces), `ext` (switch to the external screen: worker thread, confirmation, one picture in flight).
 
 ## Commands
 
@@ -74,9 +74,12 @@ Soak test of the real loop on a PC, with a plain file for the framebuffer:
 
 ## Music (owner, 2026-12-19)
 
-The owner's network is that of ZeroAIComposer (`zeroaicomposer-core`, MIT). `/home/sukoshi/Documents/githubsuko/Synthesis-src/composer`
-is a copy of it (see its `ORIGIN.md`) inside Synthesis, **which is AGPL-3.0**: depend on the MIT upstream crate (git, pinned
-`rev`), never copy code from the rest of Synthesis. Plan: a tune per style for the title and the race, with the engine on top.
+The owner's network is that of ZeroAIComposer (`zeroaicomposer-core`, MIT, git, pinned `rev` ff0edd9 = v0.9.1). The copy in
+`/home/sukoshi/Documents/githubsuko/Synthesis-src/composer` is inside Synthesis, **which is AGPL-3.0**: never copy code from the
+rest of Synthesis. `music.rs`: a thread of low priority writes the pieces (`song::compose` then `synth::render`, 22050 Hz like
+our mixer); the title has a fixed Synthwave piece, each race a random style of `RACE_STYLES` written during the race before.
+`audio.rs` mixes the piece (gain 5/10, fade 0.2 s) with the engine and the effects. On a PC a piece takes 0.3 s; **the time on the
+CM0 is in the log** (`music: Synthwave written in N s`). Not done: a key for music alone, a style chosen by the player.
 
 ## To do (agreed with the owner)
 
@@ -84,5 +87,5 @@ is a copy of it (see its `ORIGIN.md`) inside Synthesis, **which is AGPL-3.0**: d
 2. Garage: the owner would like the choices without Fn (letters already work: A/F value, O/P row; arrows need Fn).
 3. **Demoscene look and a help in the form of a demo**, with the modelled cars (`car::draw`); to do last. Needs
    `zerostack-cardputer3d` (git, pinned `rev`).
-4. Music with the network (above).
+4. Music: written (rev5), to be tried on the device.
 5. More: the other circuits, the HIGH level of detail, Japanese and Chinese, the family logo, Store submission.

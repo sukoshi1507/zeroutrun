@@ -299,12 +299,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "zeroaicomposer-core"
+version = "0.9.1"
+source = "git+https://github.com/sukoshi1507/zeroaicomposer?rev=ff0edd95fa6889337b52fee7ed27e35abfcef007#ff0edd95fa6889337b52fee7ed27e35abfcef007"
+dependencies = [
+ "zerostack-cardputer3d",
+]
+
+[[package]]
+name = "zerostack-cardputer3d"
+version = "0.3.0"
+source = "git+https://github.com/sukoshi1507/zerostack-cardputer3d?rev=fc0c72d3a9fea25af8796290022ae689b77675ac#fc0c72d3a9fea25af8796290022ae689b77675ac"
+
+[[package]]
 name = "zeroutrun-app"
 version = "0.1.0"
 dependencies = [
  "libc",
  "png",
  "tempfile",
+ "zeroaicomposer-core",
  "zeroutrun-core",
  "zeroutrun-ext",
  "zeroutrun-ui",

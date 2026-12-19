@@ -10,4 +10,6 @@
 - The engine follows the speed; effects for the lights, boost, crash, laps and finish.
 - French and English. Keys: P gas, O brake, A/F steer, Space boost, Enter or Esc pause, C, M, R (W/S/D, `;` `.` `,` `/` and the arrows still work).
 - External screen of the display kit (key E): the game at 320x240, and the built-in screen as a dash with a map of the circuit.
+- Music written on the device by the network of ZeroAIComposer: a Synthwave piece for the title, a new piece in a driving style
+  (Chiptune, Game, Phonk, Synthwave, Techno, Funk, Rock) for each race, written during the race before.
 - `--png`, `--bench`, `--autoplay` and `--icon` for screenshots, timing, soak tests and the icon.
