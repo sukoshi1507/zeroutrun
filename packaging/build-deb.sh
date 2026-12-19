@@ -37,7 +37,7 @@ cat > "$STAGE/usr/share/APPLaunch/applications/$APP.desktop" <<DESKTOP
 [Desktop Entry]
 Type=Application
 Name=ZerOutrun
-Comment=A coastal road race at sunset
+Comment=A road race on three circuits
 Exec=/usr/bin/$APP
 Icon=share/images/$APP.png
 Terminal=false
@@ -57,11 +57,13 @@ Maintainer: sukoshi1507 <17269210+sukoshi1507@users.noreply.github.com>
 Installed-Size: ${SIZE}
 Section: games
 Priority: optional
-Recommends: pipewire-bin | alsa-utils
-Description: A coastal road race at sunset
- An arcade race for the CardputerZero: three laps of the Sunset Coast against
- five rivals, with a tunnel, a viaduct, a boost gauge and a best time that is
- kept. A port of Sunset Rush in Rust, drawn by a software renderer. Statically
+Recommends: pipewire-bin | alsa-utils, fonts-noto-cjk
+Description: A road race on three circuits
+ An arcade race for the CardputerZero: three laps against five rivals on the
+ Sunset Coast (with hills), the Neon Harbor or the Alpine Pass, through tunnels
+ and over viaducts, with a boost gauge, a best time per circuit and music
+ written on the device. A port of Sunset Rush in Rust, drawn by a software
+ renderer. French, English, Japanese and Chinese (fonts-noto-cjk). Statically
  linked Rust build, no network access.
 CONTROL
 mkdir -p "$ROOT/dist"

@@ -19,6 +19,8 @@ pub struct Settings {
     pub course: Course,
     /// Best race time of each circuit in milliseconds, 0 for none.
     pub best: [u32; COURSES.len()],
+    /// The language chosen with F2 (`en`, `fr`, `ja`, `zh`); none: the system's.
+    pub lang: Option<String>,
     /// The game is on the external screen of the display kit (the built-in one shows the map).
     pub external: bool,
     /// The owner has seen the picture on the external screen once: the test bands are not shown again.
@@ -58,6 +60,7 @@ impl Settings {
                         s.best[c.index()] = value.parse().unwrap_or(0);
                     }
                 }
+                "lang" => s.lang = ["en", "fr", "ja", "zh"].into_iter().find(|l| *l == value).map(str::to_owned),
                 "output" => s.external = value == "external",
                 "ext_confirmed" => s.ext_confirmed = value == "1",
                 _ => {}
@@ -68,10 +71,11 @@ impl Settings {
 
     pub fn render(&self) -> String {
         let mut out = format!(
-            "circuits=2\npaint={}\ntelemetry={}\ncourse={}\noutput={}\next_confirmed={}\n",
+            "circuits=2\npaint={}\ntelemetry={}\ncourse={}\nlang={}\noutput={}\next_confirmed={}\n",
             self.paint,
             u8::from(self.telemetry),
             self.course.id(),
+            self.lang.as_deref().unwrap_or(""),
             if self.external { "external" } else { "internal" },
             u8::from(self.ext_confirmed)
         );
@@ -104,8 +108,16 @@ mod tests {
     #[test]
     fn it_round_trips() {
         let s =
-            Settings { paint: 3, telemetry: true, course: Course::Alpine, best: [83_450, 0, 91_000], external: true, ext_confirmed: true };
+            Settings { paint: 3, telemetry: true, lang: Some("ja".into()), course: Course::Alpine, best: [83_450, 0, 91_000], external: true, ext_confirmed: true };
         assert_eq!(Settings::parse(&s.render()), s);
+    }
+
+    #[test]
+    fn the_language_is_kept_only_if_it_is_one_we_have() {
+        assert_eq!(Settings::parse("lang=zh\n").lang.as_deref(), Some("zh"));
+        assert_eq!(Settings::parse("lang=klingon\n").lang, None);
+        assert_eq!(Settings::parse("lang=\n").lang, None, "empty: the system's");
+        assert_eq!(Settings::parse(&Settings::default().render()).lang, None);
     }
 
     #[test]
