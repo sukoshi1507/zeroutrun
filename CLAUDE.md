@@ -102,11 +102,16 @@ CM0 is in the log** (`music: Synthwave written in N s`). Not done: a key for mus
   as the `model` (it is in `~/.config/opencode/opencode.json`, a local proxy on 127.0.0.1:8787). ZeroTivi's notes say an agent on a
   model via Tor once produced nothing in 14 minutes: short precise instructions, and take the task back if it does not move.
 
+## Review (2026-12-19)
+
+`REVIEW.md`: independent review by an agent (15 findings), with the state of each. The P1 (5 V rail left on when the app is killed
+while closing the panel) is fixed in code but **not tried on the panel**: try quitting with Esc held 3 s with the external screen on.
+
 ## To do (agreed with the owner)
 
 1. Tried on the device: built-in screen and external screen (above). Left to try: SIGTERM with the panel on, the sound level.
 2. Garage: the owner would like the choices without Fn (letters already work: A/F value, O/P row; arrows need Fn).
 3. Help demo (key H): written, to be tried on the device. The demoscene look of the title and the HUD (copper bars, scroller) could
    go further than the help.
-4. Music: written (rev5), to be tried on the device.
+4. Music: tried by the owner on the device ("rien à redire", no slowdown; a piece takes ~3 s to write on the CM0).
 5. More: the other circuits, the HIGH level of detail, Japanese and Chinese, the family logo, Store submission.

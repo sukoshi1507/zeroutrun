@@ -21,6 +21,8 @@ pub struct P {
 }
 
 const ONE: i64 = 1 << 16;
+/// A frame of more pixels than this is refused (it becomes a 0x0 frame): it can only be a mistake or an overflow.
+const MAX_PIXELS: usize = 1 << 24;
 
 /// Blends `b` over `a`; `weight` is in `0..=32` (0 gives `a`, 32 gives `b`). Both colours are processed in two lanes.
 #[inline]
@@ -52,7 +54,11 @@ fn sample(v: P, dx: i64, y: i32) -> i64 {
 
 impl Frame {
     pub fn new(w: i32, h: i32) -> Self {
-        Self { w, h, px: vec![0; (w * h) as usize] }
+        let (w, h) = (w.max(0), h.max(0));
+        match (w as usize).checked_mul(h as usize).filter(|&n| n <= MAX_PIXELS) {
+            Some(n) => Self { w, h, px: vec![0; n] },
+            None => Self { w: 0, h: 0, px: Vec::new() },
+        }
     }
 
     pub fn pixels(&self) -> &[Color] {
@@ -74,7 +80,7 @@ impl Frame {
     /// A horizontal run `[x0, x1)` on row `y`, clipped.
     #[inline]
     pub fn span(&mut self, y: i32, x0: i32, x1: i32, c: Color) {
-        if y < 0 || y >= self.h {
+        if y < 0 || y >= self.h || self.w <= 0 {
             return;
         }
         let (x0, x1) = (x0.max(0), x1.min(self.w));
@@ -85,8 +91,8 @@ impl Frame {
     }
 
     pub fn rect(&mut self, x: i32, y: i32, w: i32, h: i32, c: Color) {
-        for row in y.max(0)..(y + h).min(self.h) {
-            self.span(row, x, x + w, c);
+        for row in y.max(0)..y.saturating_add(h).min(self.h) {
+            self.span(row, x, x.saturating_add(w), c);
         }
     }
 
@@ -144,6 +150,9 @@ impl Frame {
     }
 
     pub fn tri(&mut self, p0: P, p1: P, p2: P, color: Color) {
+        if self.w <= 0 || self.h <= 0 {
+            return;
+        }
         if (p0.x <= 0 && p1.x <= 0 && p2.x <= 0) || (p0.x >= self.w && p1.x >= self.w && p2.x >= self.w) {
             return;
         }
@@ -273,6 +282,40 @@ mod tests {
         assert_eq!(f.get(9, 9), Some(4));
         assert_eq!(f.get(8, 9), Some(3));
         assert_eq!(f.get(10, 0), None);
+    }
+
+    #[test]
+    fn zero_negative_and_huge_frames_are_safe() {
+        let exercise = |f: &mut Frame| {
+            f.span(0, -10, 10, 1);
+            f.span(3, 0, 5, 2);
+            f.rect(0, 0, 10, 10, 3);
+            f.rect(-5, -5, 20, 20, 4);
+            f.rect(i32::MAX, i32::MAX, i32::MAX, i32::MAX, 5);
+            f.dot(0, 0, 6);
+            f.dot(-1, -1, 6);
+            f.line(P { x: 0, y: 0 }, P { x: 5, y: 5 }, 7);
+            f.tri(P { x: 0, y: 0 }, P { x: 10, y: 0 }, P { x: 0, y: 10 }, 8);
+            f.quad(P { x: 0, y: 0 }, P { x: 10, y: 0 }, P { x: 10, y: 10 }, P { x: 0, y: 10 }, 9);
+            f.clear(1);
+            let _ = f.get(0, 0);
+            let _ = f.get(-1, -1);
+            let _ = f.to_rgba();
+            let _ = f.pixels().len();
+        };
+        for (w, h) in [(0, 0), (0, 10), (10, 0), (-1, -1), (-5, 10), (10, -5), (i32::MIN, i32::MIN), (1, 1)] {
+            let (ew, eh) = (w.max(0), h.max(0));
+            let mut f = Frame::new(w, h);
+            assert_eq!((f.w, f.h), (ew, eh), "Frame::new({w}, {h})");
+            assert_eq!(f.pixels().len(), ew as usize * eh as usize, "Frame::new({w}, {h})");
+            exercise(&mut f);
+        }
+        for (w, h) in [(65_536, 65_536), (i32::MAX, i32::MAX), (i32::MAX, 1), (50_000, 50_000)] {
+            let mut f = Frame::new(w, h);
+            assert_eq!((f.w, f.h), (0, 0), "overflowing Frame::new({w}, {h}) is empty");
+            assert!(f.pixels().is_empty());
+            exercise(&mut f);
+        }
     }
 
     #[test]

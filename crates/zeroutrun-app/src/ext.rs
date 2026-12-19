@@ -20,7 +20,8 @@ use zeroutrun_ext::{Display, Hardware, HwError, H, W};
 pub const CONFIRM_TIMEOUT: Duration = Duration::from_secs(10);
 pub const NOTICE_TIME: Duration = Duration::from_secs(4);
 /// How long the main loop waits for the worker to close the panel when the app leaves.
-const SHUTDOWN_WAIT: Duration = Duration::from_millis(2500);
+// Gh0st OS gives 3 s after SIGTERM, and the player and the last picture are still to be stopped after this: 1.5 s here.
+const SHUTDOWN_WAIT: Duration = Duration::from_millis(1500);
 /// Bytes of a whole picture for the panel (RGB565).
 pub const PICTURE_BYTES: usize = W * H * 2;
 
@@ -273,15 +274,17 @@ fn spawn_worker(mut connect: Box<dyn Connect>, rx: Receiver<Cmd>, ev_tx: Sender<
         .expect("cannot spawn the external screen worker")
 }
 
-fn join_bounded(handle: JoinHandle<()>, limit: Duration) {
+/// Waits for the worker to finish for at most `limit`. False when it did not: it is left behind, still closing the panel.
+fn join_bounded(handle: JoinHandle<()>, limit: Duration) -> bool {
     let started = Instant::now();
     while !handle.is_finished() {
         if started.elapsed() >= limit {
-            return;
+            return false;
         }
         sleep(Duration::from_millis(5));
     }
     let _ = handle.join();
+    true
 }
 
 impl Ext {
@@ -517,7 +520,12 @@ impl Ext {
         let _ = tx.send(Cmd::Shutdown);
         drop(tx);
         if let Some(handle) = join.take() {
-            join_bounded(handle, SHUTDOWN_WAIT);
+            if !join_bounded(handle, SHUTDOWN_WAIT) {
+                // the worker is stuck in the middle of closing the panel and the process is about to go: the 5 V rail must not be
+                // left on, nor the time of the cut left unwritten (the next start would not wait out the cool-down)
+                eprintln!("zeroutrun: the external screen did not close in time, cutting the 5 V");
+                hardware::power_off();
+            }
         }
     }
 }
@@ -720,6 +728,20 @@ mod tests {
         e.start(now);
         assert!(wait_until(&mut e, Duration::from_secs(3), |e| e.phase() == Phase::Off));
         assert!(wait_log(&mut e, &log, |l| l.iter().any(|s| s == "close")));
+    }
+
+    #[test]
+    fn a_worker_that_does_not_finish_is_given_up_on_and_one_that_does_is_joined() {
+        let done = thread::spawn(|| {});
+        assert!(join_bounded(done, Duration::from_secs(1)));
+        let (stop_tx, stop_rx) = mpsc::channel::<()>();
+        let stuck = thread::spawn(move || {
+            let _ = stop_rx.recv();
+        });
+        let t = Instant::now();
+        assert!(!join_bounded(stuck, Duration::from_millis(60)), "a stuck worker is reported, not waited for");
+        assert!(t.elapsed() < Duration::from_millis(500));
+        drop(stop_tx);
     }
 
     #[test]

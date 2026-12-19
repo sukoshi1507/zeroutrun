@@ -88,7 +88,9 @@ fn last_off() -> Option<u128> {
     mem.max(file)
 }
 
-fn power_off() {
+/// Cuts the 5 V rail and notes the time, so that the next start waits out the cool-down. Safe to call twice: the app calls it itself
+/// when the worker has not finished closing the panel in time.
+pub fn power_off() {
     let _ = power::set_ext_5v(false);
     let now = now_ms();
     *LAST_OFF.lock().unwrap_or_else(|e| e.into_inner()) = Some(now);

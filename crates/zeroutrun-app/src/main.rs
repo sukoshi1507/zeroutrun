@@ -46,10 +46,14 @@ fn fail(msg: &str) -> ! {
     std::process::exit(1)
 }
 
+/// `--size WxH`: both between 1 and 2048 (a bigger picture is not a screen of ours, and its size would overflow).
 fn size(args: &[String]) -> (i32, i32) {
-    arg_value(args, "--size")
-        .and_then(|s| s.split_once('x').and_then(|(w, h)| Some((w.parse().ok()?, h.parse().ok()?))))
-        .unwrap_or((SCREEN_W, SCREEN_H))
+    let Some(text) = arg_value(args, "--size") else { return (SCREEN_W, SCREEN_H) };
+    let parsed = text.split_once('x').and_then(|(w, h)| Some((w.parse::<i32>().ok()?, h.parse::<i32>().ok()?)));
+    match parsed {
+        Some((w, h)) if (1..=2048).contains(&w) && (1..=2048).contains(&h) => (w, h),
+        _ => fail("--size wants WIDTHxHEIGHT, each between 1 and 2048"),
+    }
 }
 
 fn base_dir(var: &str, home_sub: &str) -> Option<PathBuf> {
@@ -263,6 +267,13 @@ fn run(lang: Lang, autoplay: bool) {
     let (mut last_tick, mut next_frame, mut next_dash) = (start, start, start);
     let (mut dirty, mut quit) = (true, false);
     let mut last_phase = external.phase();
+    // the first picture has been drawn (a screenshot before that would be black)
+    let mut drawn = false;
+    // settings to write; a write that fails is tried again every 5 s, so that a new best time is not lost to one bad moment
+    let mut save_pending = false;
+    let mut save_retry_at = start;
+    let mut save_failed = false;
+    let mut fb_error_logged: Option<Instant> = None;
     let mut reported = (0u32, 0u32);
     while !quit && !gh0st::quit_requested() {
         let now = Instant::now();
@@ -290,13 +301,21 @@ fn run(lang: Lang, autoplay: bool) {
             for ev in kp.poll() {
                 dirty = true;
                 if ev.pressed && ev.key == input::Key::PrintScreen {
-                    match screenshot::save("zeroutrun", &frame.to_rgba(), SCREEN_W as u32, SCREEN_H as u32) {
-                        Ok(path) => log.line(&format!("screenshot {}", path.display())),
-                        Err(e) => log.line(&format!("screenshot: {e}")),
+                    // what the player sees: the game on the external screen, else the built-in one (which then shows the dash)
+                    let pic = if external.is_on() { &big } else { &frame };
+                    if drawn {
+                        match screenshot::save("zeroutrun", &pic.to_rgba(), pic.w as u32, pic.h as u32) {
+                            Ok(path) => log.line(&format!("screenshot {}", path.display())),
+                            Err(e) => log.line(&format!("screenshot: {e}")),
+                        }
+                    } else {
+                        log.line("screenshot: nothing is drawn yet");
                     }
                 }
                 // the question about the external screen takes the keys until it is answered
                 if external.phase() == ext::Phase::Confirming {
+                    // a key that was down before the question and is let go now must not stay down for the game
+                    keys.on_event_through(ev, true);
                     if ev.pressed {
                         match ev.key {
                             input::Key::Enter => external.answer(true, now),
@@ -308,6 +327,7 @@ fn run(lang: Lang, autoplay: bool) {
                 }
                 // the help demo takes the keys while it is open: it closes, skips scenes, and lets the sound be muted
                 if help.is_open() {
+                    keys.on_event_through(ev, true);
                     if ev.pressed {
                         match ev.key {
                             input::Key::Esc | input::Key::Enter | input::Key::Help | input::Key::Char('h' | 'H') => help.close(),
@@ -349,8 +369,21 @@ fn run(lang: Lang, autoplay: bool) {
             if game.settings.external != wanted || game.settings.ext_confirmed != confirmed {
                 game.settings.external = wanted;
                 game.settings.ext_confirmed = confirmed;
-                if let Some(path) = &settings_file {
-                    let _ = game.settings.save(path);
+                save_pending = true;
+            }
+        }
+        if save_pending && now >= save_retry_at {
+            match settings_file.as_deref().map(|path| game.settings.save(path)) {
+                Some(Err(e)) => {
+                    if !save_failed {
+                        log.line(&format!("cannot save the settings (trying again every 5 s): {e}"));
+                    }
+                    save_failed = true;
+                    save_retry_at = now + Duration::from_secs(5);
+                }
+                _ => {
+                    save_pending = false;
+                    save_failed = false;
                 }
             }
         }
@@ -371,13 +404,7 @@ fn run(lang: Lang, autoplay: bool) {
                     grass: racing && r.side.abs() > 1.0,
                 };
                 sound.update(now, &cues, drive, jukebox.track_for(game.race.mode, help.is_open()));
-                if game.take_save() {
-                    if let Some(path) = &settings_file {
-                        if let Err(e) = game.settings.save(path) {
-                            log.line(&format!("cannot save the settings: {e}"));
-                        }
-                    }
-                }
+                save_pending |= game.take_save();
             }
             // the picture stands still in the pause and on the results: draw it when something happened, else now and then
             let slow = matches!(game.race.mode, Mode::Paused | Mode::Results) && !help.is_open();
@@ -404,11 +431,16 @@ fn run(lang: Lang, autoplay: bool) {
                     let drew = at.elapsed();
                     let at = Instant::now();
                     let rows = screen.present(&frame).unwrap_or_else(|e| {
-                        log.line(&format!("framebuffer: {e}"));
+                        // a screen that keeps failing would fill the log at 30 lines a second
+                        if fb_error_logged.is_none_or(|at| now.duration_since(at) >= Duration::from_secs(10)) {
+                            log.line(&format!("framebuffer: {e}"));
+                            fb_error_logged = Some(now);
+                        }
                         0
                     });
                     stats.frame(drew, at.elapsed(), rows);
                 }
+                drawn = true;
                 next_frame = if slow { now + Duration::from_millis(250) } else { (next_frame + FRAME).max(now + FRAME / 2) };
                 if now.duration_since(next_frame) > FRAME * 2 {
                     next_frame = now + FRAME;

@@ -247,6 +247,22 @@ mod tests {
     }
 
     #[test]
+    fn the_camera_survives_tiny_and_empty_frames() {
+        let mut game = Game::new(Settings::default());
+        game.race.grid();
+        for mode in [zeroutrun_core::Mode::Title, zeroutrun_core::Mode::Racing, zeroutrun_core::Mode::Garage] {
+            game.race.mode = mode;
+            for (w, h) in [(0, 0), (0, 10), (10, 0), (1, 1), (4, 4), (30, 170), (320, 4), (320, 170)] {
+                let rig = follow(&game.race, &game.track, w, h);
+                let car = chassis(&game.race, &game.track, &rig.cam, game.race.dist, game.race.side, true);
+                let _ = project(&rig.view, car.pos);
+                let _ = project(&rig.view, V { x: 0.0, y: 0.0, z: 5.0 });
+                assert!(rig.sky_y.abs() < i32::MAX, "sky_y wraps on {w}x{h}");
+            }
+        }
+    }
+
+    #[test]
     fn a_road_ahead_is_in_front_of_the_camera() {
         let game = Game::new(Settings::default());
         let rig = follow(&game.race, &game.track, 240, 135);

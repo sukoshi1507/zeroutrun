@@ -7,11 +7,9 @@ use std::io::BufWriter;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-pub fn screenshot_directory() -> PathBuf {
-    match std::env::var_os("HOME").filter(|h| !h.is_empty()) {
-        Some(home) => Path::new(&home).join("Pictures").join("Screenshots"),
-        None => PathBuf::from("/tmp/Screenshots"),
-    }
+/// `~/Pictures/Screenshots`; none without a home directory (the family copy wrote to /tmp then, outside $HOME: this app does not).
+pub fn screenshot_directory() -> Option<PathBuf> {
+    std::env::var_os("HOME").filter(|h| !h.is_empty()).map(|home| Path::new(&home).join("Pictures").join("Screenshots"))
 }
 
 /// `<app>_YYYYMMDD_HHMMSS_mmm.png`, local time.
@@ -50,12 +48,28 @@ pub fn save_into(dir: &Path, app: &str, rgba: &[u8], width: u32, height: u32) ->
 
 /// Same, in ~/Pictures/Screenshots.
 pub fn save(app: &str, rgba: &[u8], width: u32, height: u32) -> Result<PathBuf, String> {
-    save_into(&screenshot_directory(), app, rgba, width, height)
+    let dir = screenshot_directory().ok_or("no home directory to save into")?;
+    save_into(&dir, app, rgba, width, height)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn without_a_home_directory_nothing_is_written() {
+        // the one test that touches HOME: set and restore it
+        let saved = std::env::var_os("HOME");
+        std::env::set_var("HOME", "");
+        assert!(screenshot_directory().is_none());
+        assert!(save("app", &[0; 4], 1, 1).is_err());
+        std::env::set_var("HOME", "/home/x");
+        assert_eq!(screenshot_directory().unwrap(), Path::new("/home/x/Pictures/Screenshots"));
+        match saved {
+            Some(h) => std::env::set_var("HOME", h),
+            None => std::env::remove_var("HOME"),
+        }
+    }
 
     #[test]
     fn filename_shape() {

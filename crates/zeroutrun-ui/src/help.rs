@@ -206,7 +206,7 @@ impl Ctx {
 /// `sun`, 0 for none) and a perspective grid that rushes at the viewer and brightens on the kick.
 fn backdrop(f: &mut Frame, hz: i32, sun: i32, t: f32, kick: f32) {
     let (w, h) = (f.w, f.h);
-    let hz = hz.clamp(8, h - 4);
+    let hz = if h < 12 { h / 2 } else { hz.clamp(8, h - 4) };
     for y in 0..hz {
         let u = y as f32 / hz as f32;
         let p = u * u * 4.0;
@@ -215,7 +215,7 @@ fn backdrop(f: &mut Frame, hz: i32, sun: i32, t: f32, kick: f32) {
     }
     for i in 0..48u32 {
         let hs = hash(i);
-        let (x, y) = ((hs >> 8) as i32 % w, (hs >> 20) as i32 % (hz * 3 / 5).max(1));
+        let (x, y) = ((hs >> 8) as i32 % w.max(1), (hs >> 20) as i32 % (hz * 3 / 5).max(1));
         let tw = 0.55 + 0.45 * (t * 3.0 + i as f32 * 1.7).sin();
         let k = (tw * 0.5 + kick * 0.3).clamp(0.0, 1.0);
         let col = rgb(mix(0x6a5cc0, 0xffffff, k));
@@ -477,8 +477,8 @@ fn circuits(f: &mut Frame, game: &Game, c: &Ctx) {
     let idx = ((c.local / slot) as usize).min(2);
     let (course, lap) = (COURSES[idx], (c.local / slot - idx as f32).clamp(0.0, 1.0));
     let accent = [PINK, AQUA, SNOW][idx];
-    let pw = (c.w - 30) / 2;
-    let ph = pw * 8 / 15;
+    let pw = ((c.w - 30) / 2).max(0);
+    let ph = (pw * 8 / 15).max(0);
     let y0 = ((c.uh - 130) / 2).max(14);
     let lx = (c.w - 2 * pw - 10) / 2;
     // The name on copper bars.
@@ -499,8 +499,12 @@ fn circuits(f: &mut Frame, game: &Game, c: &Ctx) {
         f.rect(lx - 3, py - 3, pw + 6, ph + 6, INK);
         f.rect(lx - 2, py - 2, pw + 4, ph + 4, accent);
         f.rect(lx - 1, py - 1, pw + 2, ph + 2, INK);
+        if pw <= 0 || ph <= 0 || f.w <= 0 || f.h <= 0 || lx < 0 || lx + pw > f.w || py >= f.h {
+            return;
+        }
         let fw = f.w as usize;
-        let rows = small.pixels().chunks_exact(pw as usize);
+        let visible = (f.h - py).min(ph) as usize;
+        let rows = small.pixels().chunks_exact(pw as usize).take(visible);
         for (r, src) in rows.enumerate() {
             let o = (py as usize + r) * fw + lx as usize;
             f.pixels_mut()[o..o + pw as usize].copy_from_slice(src);
@@ -680,6 +684,32 @@ mod tests {
                         let px = picture(size, lang, t, bpm);
                         assert!(px.iter().any(|p| *p != px[0]), "scene {i} at {t} s is flat ({size:?}, {bpm})");
                     }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn the_help_survives_any_frame_size() {
+        const SIZES: [(i32, i32); 11] =
+            [(0, 0), (1, 1), (4, 4), (30, 170), (31, 170), (320, 4), (320, 100), (320, 116), (320, 170), (320, 240), (500, 300)];
+        let bpm = 112.5;
+        let g = game();
+        let tl = Timeline::new(bpm, &SCENE_BARS);
+        let mut times: Vec<(usize, f32)> = moments(bpm);
+        times.extend(tl.starts().iter().enumerate().map(|(i, &s)| (i, s)));
+        for (w, h) in SIZES {
+            for (i, t) in &times {
+                let mut f = Frame::new(w, h);
+                render(&mut f, &g, Lang::En, *t, bpm);
+                assert_eq!(f.pixels().len(), f.w as usize * f.h as usize, "scene {i} on {w}x{h}");
+            }
+            if w >= 100 && h >= 60 {
+                for (i, t) in moments(bpm) {
+                    let mut f = Frame::new(w, h);
+                    render(&mut f, &g, Lang::En, t, bpm);
+                    let px = f.pixels();
+                    assert!(px.iter().any(|&p| p != px[0]), "scene {i} at {t} s is flat on {w}x{h}");
                 }
             }
         }

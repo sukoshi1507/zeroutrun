@@ -63,7 +63,8 @@ fn pass_slower_car(cars: &mut [Car; RIVALS + 1], i: usize) {
         if (other.side + sign * (FLANK + 0.055)).abs() > 0.96 {
             sign = -sign;
         }
-        cars[i].now.side = me.side + 0.006 * sign;
+        // kept inside the road like the other contact moves are (`separate_sides`), not left to the next step
+        cars[i].now.side = limit(me.side + 0.006 * sign, -1.30, 1.30 - FLANK);
         nearest = d;
     }
 }

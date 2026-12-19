@@ -66,20 +66,31 @@ struct Sky {
 }
 
 impl Sky {
+    /// A zoom or width outside these bounds cannot be drawn: cells vanish or their offsets overflow.
+    fn usable(&self) -> bool {
+        self.w > 0 && self.zoom > 0.0 && self.zoom.is_finite() && self.zoom <= 1.0e3
+    }
+
     fn waterline(&self, x: i32) -> i32 {
-        self.y + nearest((x - self.cx) as f32 * self.roll)
+        self.y.saturating_add(nearest((i64::from(x) - i64::from(self.cx)) as f32 * self.roll))
     }
 
     fn point(&self, x: i32, high: i32) -> P {
-        P { x, y: self.waterline(x) - nearest(high as f32 * self.zoom) }
+        P { x, y: self.waterline(x).saturating_sub(nearest(high as f32 * self.zoom)) }
     }
 
     /// Each layer closes on a whole number of cells. Only the visible slice is generated, even as atan2 wraps from +pi to -pi.
     fn layer(&self, step: i32, cells: i32, offset: i32, mut draw: impl FnMut(i32, i32, u32)) {
+        if !self.usable() || step <= 0 || cells <= 0 {
+            return;
+        }
         let phase = self.turn * (step * cells) as f32 + offset as f32;
         let w = nearest(step as f32 * self.zoom);
         // the half width of the frame in layer units, and a cell more
         let reach = (self.w as f32 * 0.5 / self.zoom) + step as f32;
+        if !reach.is_finite() || reach > 1.0e6 {
+            return;
+        }
         let mut cell = ((phase - reach) / step as f32) as i32;
         while (cell * step) as f32 <= phase + reach {
             let x = self.cx + nearest(((cell * step) as f32 - phase) * self.zoom);
@@ -90,9 +101,9 @@ impl Sky {
 }
 
 fn upper(f: &mut Frame, s: &Sky, colors: &[Color; 33]) {
-    let end = s.y + nearest(s.w as f32 * 0.5 * s.roll.abs()) + 2;
+    let end = s.y.saturating_add(nearest(s.w as f32 * 0.5 * s.roll.abs())).saturating_add(2);
     for y in 0..end.min(f.h) {
-        let c = if y < s.y { colors[(y * 32 / s.y) as usize] } else { colors[32] };
+        let c = if y < s.y { colors[((i64::from(y) * 32 / i64::from(s.y)) as usize).min(32)] } else { colors[32] };
         f.span(y, 0, f.w, c);
     }
 }
@@ -112,13 +123,15 @@ fn sunset(f: &mut Frame, s: &Sky, sun_x: i32, cy: i32) {
         }
     });
     let r = nearest(19.0 * s.zoom);
-    for i in -r..=r {
-        // The cutouts near the bottom of the disc let the sky show through, and widen towards the base.
-        if matches!(i, 2 | 6 | 10 | 11 | 15 | 16) {
-            continue;
+    if r >= 1 {
+        for i in -r..=r {
+            // The cutouts near the bottom of the disc let the sky show through, and widen towards the base.
+            if matches!(i, 2 | 6 | 10 | 11 | 15 | 16) {
+                continue;
+            }
+            let w = nearest(((r * r - i * i) as f32).sqrt());
+            f.span(cy + i, sun_x - w, sun_x + w + 1, PALETTE.sun[((r + i) * 6 / r) as usize]);
         }
-        let w = nearest(((r * r - i * i) as f32).sqrt());
-        f.span(cy + i, sun_x - w, sun_x + w + 1, PALETTE.sun[((r + i) * 6 / r) as usize]);
     }
 }
 
@@ -469,7 +482,13 @@ fn sky_of(f: &Frame, sky_y: i32, dx: f32, dz: f32, roll: f32, lens: f32) -> Sky 
 
 /// The backdrop of NEON HARBOR: a night sky with a moon over the water of the bay. Same parameters as `draw`.
 pub fn draw_harbor(f: &mut Frame, sky_y: i32, dx: f32, dz: f32, roll: f32, lens: f32) {
+    if f.w <= 0 || f.h <= 0 {
+        return;
+    }
     let s = sky_of(f, sky_y, dx, dz, roll, lens);
+    if !s.usable() {
+        return;
+    }
     // The moon sits 50 px right of the centre of the original's 240 px frame and swings with the heading.
     moonlight(f, &s, s.cx + 50 + nearest((25.0 * dx + 14.0 * dz) * s.zoom));
     harbor(f, &s);
@@ -477,15 +496,27 @@ pub fn draw_harbor(f: &mut Frame, sky_y: i32, dx: f32, dz: f32, roll: f32, lens:
 
 /// The backdrop of ALPINE PASS: a clear sky over a mountain lake. Same parameters as `draw`.
 pub fn draw_alpine(f: &mut Frame, sky_y: i32, dx: f32, dz: f32, roll: f32, lens: f32) {
+    if f.w <= 0 || f.h <= 0 {
+        return;
+    }
     let s = sky_of(f, sky_y, dx, dz, roll, lens);
+    if !s.usable() {
+        return;
+    }
     alpine(f, &s);
 }
 
 /// Paints the whole backdrop. `sky_y` is the height of the horizon at the middle of the frame, `dx` and `dz` the heading of
 /// the camera, `roll` the tilt of the horizon, `lens` the focal length in pixels. Everything below the horizon is sea.
 pub fn draw(f: &mut Frame, sky_y: i32, dx: f32, dz: f32, roll: f32, lens: f32) {
+    if f.w <= 0 || f.h <= 0 {
+        return;
+    }
     let w = f.w;
     let s = Sky { y: sky_y, turn: 1.0 + dx.atan2(dz) * 0.159_154_94, roll, zoom: lens / 128.0, cx: w / 2, w };
+    if !s.usable() {
+        return;
+    }
     // The sun hangs over the inland side and swings with the heading.
     let sun_x = s.cx + nearest((45.0 - 52.0 * dx + 8.0 * dz) * s.zoom);
     let cy = s.waterline(sun_x) - nearest(19.0 * s.zoom) - 3;
@@ -570,6 +601,33 @@ mod tests {
         let mut f = Frame::new(320, 170);
         draw_harbor(&mut f, 60, 0.0, 1.0, 0.0, 177.0);
         assert!(f.pixels().contains(&rgb(0xfff4ea)));
+    }
+
+    #[test]
+    fn the_three_backdrops_survive_any_frame_size_and_lens() {
+        type Draw = fn(&mut Frame, i32, f32, f32, f32, f32);
+        const ALL: [(&str, Draw); 3] = [("coast", draw), ("harbor", draw_harbor), ("alpine", draw_alpine)];
+        const SIZES: [(i32, i32); 11] =
+            [(0, 0), (1, 1), (4, 4), (30, 170), (31, 170), (320, 4), (320, 100), (320, 116), (320, 170), (320, 240), (500, 300)];
+        for (name, paint) in ALL {
+            for (w, h) in SIZES {
+                for lens in [0.0f32, -177.0, 1e-9, 133.0 * w as f32 / 240.0] {
+                    for sky_y in [0, h * 36 / 100] {
+                        for roll in [-0.05f32, 0.0, 0.05] {
+                            let mut f = Frame::new(w, h);
+                            paint(&mut f, sky_y, 0.3, 0.9, roll, lens);
+                            assert_eq!(f.pixels().len(), f.w as usize * f.h as usize, "{name} on {w}x{h}");
+                        }
+                    }
+                }
+                if w >= 100 && h >= 60 {
+                    let mut f = Frame::new(w, h);
+                    paint(&mut f, h * 36 / 100, 0.3, 0.9, 0.0, 133.0 * w as f32 / 240.0);
+                    let px = f.pixels();
+                    assert!(px.iter().any(|&p| p != px[0]), "{name} paints nothing on {w}x{h}");
+                }
+            }
+        }
     }
 
     #[test]

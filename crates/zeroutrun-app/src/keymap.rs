@@ -51,6 +51,14 @@ impl Input {
         }
     }
 
+    /// An event that an overlay (the question about the external screen, the help) may have taken: its presses are the overlay's, but
+    /// its releases always count, or a key that was down when the overlay came would stay down for the game when it is let go.
+    pub fn on_event_through(&mut self, ev: KeyEvent, swallowed: bool) {
+        if !swallowed || !ev.pressed {
+            self.on_event(ev);
+        }
+    }
+
     /// The keys for the next step of the game.
     pub fn take(&mut self) -> Keys {
         let keys = Keys(self.held | self.latch);
@@ -111,6 +119,23 @@ mod tests {
         i.on_event(ev(Key::Enter, false));
         assert!(i.take().has(Keys::START), "seen once");
         assert!(!i.take().has(Keys::START), "and only once");
+    }
+
+    #[test]
+    fn a_key_let_go_while_an_overlay_is_open_does_not_stay_down() {
+        let mut i = Input::default();
+        i.on_event(ev(Key::Char('p'), true)); // gas down in the race
+        i.on_event_through(ev(Key::Char('h'), true), true); // the help opens: this press is the help's
+        i.on_event_through(ev(Key::Char('p'), false), true); // the gas is let go while the help is open
+        i.on_event_through(ev(Key::Char('h'), false), true);
+        let _ = i.take(); // the latched press of the gas is seen once
+        assert!(!i.take().has(Keys::GAS), "the gas is not held when the help closes");
+        // presses taken by the overlay never reach the game
+        i.on_event_through(ev(Key::Enter, true), true);
+        assert!(!i.take().has(Keys::START));
+        // and without an overlay everything passes
+        i.on_event_through(ev(Key::Enter, true), false);
+        assert!(i.take().has(Keys::START));
     }
 
     #[test]

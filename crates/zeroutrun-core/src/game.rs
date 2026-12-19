@@ -190,7 +190,8 @@ impl Game {
     pub fn tick(&mut self, elapsed_ms: u32, held: Keys) {
         let pressed = held.pressed_since(self.previous);
         self.previous = held;
-        self.race.clock += elapsed_ms;
+        // the clock only drives animations and blinking: after 49 days it wraps rather than panics
+        self.race.clock = self.race.clock.wrapping_add(elapsed_ms);
         if self.race.mode == Mode::Garage {
             self.garage_keys(pressed);
             if self.race.mode != Mode::Garage {
