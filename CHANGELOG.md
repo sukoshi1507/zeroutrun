@@ -10,6 +10,10 @@
 - The engine follows the speed; effects for the lights, boost, crash, laps and finish.
 - French and English. Keys: P gas, O brake, A/F steer, Space boost, Enter or Esc pause, C, M, R (W/S/D, `;` `.` `,` `/` and the arrows still work).
 - External screen of the display kit (key E): the game at 320x240, and the built-in screen as a dash with a map of the circuit.
+- Hills: the Sunset Coast has seven crests over 24 m of height (19 % at most), a crest hides the road behind it, the camera follows
+  only part of the slope so that the car is seen to climb and to dive. The record of version 0.1.0 (flat circuit) is dropped.
+- Three circuits, chosen in the garage, each with its own record: Sunset Coast, Neon Harbor (a night city by the water) and Alpine
+  Pass (snow and pines), after Sunset Rush. Solar Orbit, the fourth of the original, is not ported.
 - Music written on the device by the network of ZeroAIComposer: a Synthwave piece for the title, a new piece in a driving style
   (Chiptune, Game, Phonk, Synthwave, Techno, Funk, Rock) for each race, written during the race before.
 - `--png`, `--bench`, `--autoplay` and `--icon` for screenshots, timing, soak tests and the icon.

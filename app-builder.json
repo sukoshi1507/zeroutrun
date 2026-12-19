@@ -4,8 +4,8 @@
   "version": "0.1.0",
   "description": "A coastal road race at sunset for the CardputerZero",
   "store": {
-    "summary": "Three laps of the Sunset Coast against five rivals, in a software 3D engine",
-    "description": "An arcade race in the spirit of the great ones: three laps of the Sunset Coast against five rivals, with a tunnel under the cliffs, a viaduct, a boost gauge, a best time that is kept and six liveries.\n\nA port in Rust of Sunset Rush by gogoag (MIT), drawn by a software renderer: the road is real 3D, with no GPU. Music written on the device by a small neural network. Statically linked, no network.\n\nP gas, O brake, A/F steer, Space boost, Enter or Esc pause, C garage, M mute, R restart. The interface is in French and English.",
+    "summary": "Three circuits, hills, five rivals and music written on the device, in a software 3D engine",
+    "description": "An arcade race in the spirit of the great ones: three laps against five rivals on three circuits (the Sunset Coast with its hills, the Neon Harbor by night, the Alpine Pass in the snow), with tunnels, viaducts, a boost gauge, a best time per circuit and six liveries.\n\nA port in Rust of Sunset Rush by gogoag (MIT), drawn by a software renderer: the road is real 3D, with no GPU. Music written on the device by a small neural network. Statically linked, no network.\n\nP gas, O brake, A/F steer, Space boost, Enter or Esc pause, C garage, M mute, R restart. The interface is in French and English.",
     "categories": [
       "Games"
     ],

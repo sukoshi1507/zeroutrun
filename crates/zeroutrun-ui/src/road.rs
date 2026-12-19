@@ -1,26 +1,32 @@
 // SPDX-License-Identifier: MIT
 //! The road and what stands beside it, one section at a time: tarmac, kerbs, rails, the viaduct, the tunnel gallery, the
-//! finish gate, palm trees, cliffs and signs. The Sunset Coast at its lowest level of detail, from Sunset Rush (MIT, gogoag).
+//! finish gate, palm trees, cliffs and signs. The Sunset Coast at its lowest level of detail, from Sunset Rush (MIT, gogoag);
+//! Neon Harbor and Alpine Pass are the original's SHADER geometry (see `road_harbor` and `road_alpine`) without its light effects.
 
 use crate::frame::{rgb, Color};
 use crate::gfx::{cross, unit, Gfx, AQUA, GOLD, INK, PINK, SNOW};
 use crate::pose::{RoadEdge, Roadside};
+use crate::{road_alpine, road_harbor};
 use zeroutrun_core::track::{self, Track, HALF_ROAD};
 use zeroutrun_core::Course;
 
-const SURFACES: [Color; 8] =
-    [rgb(0x38375a), rgb(0x423e62), rgb(0x514966), rgb(0x4c4366), rgb(0x605275), rgb(0x695878), rgb(0x8b6685), rgb(0x826484)];
-const TREADS: [Color; 2] = [rgb(0x332f50), rgb(0x393659)];
-const EDGE: Color = rgb(0x302e51);
+/// The tarmac of each circuit (coast, harbour, pass) from the nearest pair of sections to the farthest, light and dark stripe.
+const SURFACES: [[Color; 8]; 3] = [
+    [rgb(0x38375a), rgb(0x423e62), rgb(0x514966), rgb(0x4c4366), rgb(0x605275), rgb(0x695878), rgb(0x8b6685), rgb(0x826484)],
+    [rgb(0x1d1b43), rgb(0x24214b), rgb(0x30295b), rgb(0x332b62), rgb(0x403669), rgb(0x483773), rgb(0x624783), rgb(0x624680)],
+    [rgb(0x415474), rgb(0x4b5f7a), rgb(0x587292), rgb(0x5b7190), rgb(0x6984a2), rgb(0x6682a2), rgb(0x849fba), rgb(0x819db7)],
+];
+const TREADS: [[Color; 2]; 3] = [[rgb(0x332f50), rgb(0x393659)], [rgb(0x161638), rgb(0x211e48)], [rgb(0x364863), rgb(0x405472)]];
+const EDGES: [Color; 3] = [rgb(0x302e51), rgb(0x11112f), rgb(0x35405a)];
 const UNLIT: [Color; 4] = [rgb(0x30294e), rgb(0x282544), rgb(0x151631), rgb(0x252343)];
 const SHOULDER_A: Color = rgb(0xe7916f);
 const SHOULDER_B: Color = rgb(0xffad78);
 
-fn pavement(dark: bool, far: usize, alt: usize) -> Color {
+fn pavement(course: Course, dark: bool, far: usize, alt: usize) -> Color {
     if dark {
         UNLIT[alt]
     } else {
-        SURFACES[far * 2 + alt]
+        SURFACES[course.index()][far * 2 + alt]
     }
 }
 
@@ -45,13 +51,29 @@ pub fn asphalt(g: &mut Gfx, s: &Roadside, id: usize, course: Course) {
     } else {
         0
     };
+    let ci = course.index();
     if !water && !dark {
-        let ground = if id & 2 != 0 { rgb(0x108878) } else { rgb(0x167968) };
-        s.band(g, -4.2, -1.18, ground);
-        s.band(g, 1.18, if id & 64 != 0 { 3.9 } else { 1.72 }, if id & 2 != 0 { rgb(0x1c9d87) } else { rgb(0x18917f) });
+        match course {
+            Course::Coast => {
+                let ground = if id & 2 != 0 { rgb(0x108878) } else { rgb(0x167968) };
+                s.band(g, -4.2, -1.18, ground);
+                s.band(g, 1.18, if id & 64 != 0 { 3.9 } else { 1.72 }, if id & 2 != 0 { rgb(0x1c9d87) } else { rgb(0x18917f) });
+            }
+            // The quay and the water are drawn with the roadside: nothing to lay under them.
+            Course::Harbor => {}
+            Course::Alpine => {
+                let snow = if id & 2 != 0 { rgb(0xceeaff) } else { rgb(0xbbdbf7) };
+                s.band(g, -4.2, -1.18, snow);
+                s.band(g, 1.18, if id & 64 != 0 { 3.9 } else { 1.72 }, snow);
+            }
+        }
     }
     let verge = if dark {
         rgb(0x27254a)
+    } else if course == Course::Harbor {
+        rgb(0x363269)
+    } else if course == Course::Alpine {
+        rgb(0xf5fcff)
     } else if water {
         rgb(0x817d9a)
     } else if id & 2 != 0 {
@@ -68,19 +90,43 @@ pub fn asphalt(g: &mut Gfx, s: &Roadside, id: usize, course: Course) {
     };
     s.band(g, -apron, -1.0, verge);
     s.band(g, 1.0, apron, verge);
-    s.band(g, -1.0, 1.0, pavement(dark, far, alt));
+    s.band(g, -1.0, 1.0, pavement(course, dark, far, alt));
     if z < 44.0 {
         // Longitudinal lanes worn into the pavement and tapered shadow edges.
         for side in [-1.0f32, 1.0] {
-            s.band(g, 0.88 * side, 0.997 * side, if dark { UNLIT[2] } else { EDGE });
-            s.band(g, 0.10 * side, 0.207 * side, if dark { UNLIT[3] } else { TREADS[alt] });
+            s.band(g, 0.88 * side, 0.997 * side, if dark { UNLIT[2] } else { EDGES[ci] });
+            s.band(g, 0.10 * side, 0.207 * side, if dark { UNLIT[3] } else { TREADS[ci][alt] });
         }
     }
+    let city = course == Course::Harbor;
     for side in [-1.0f32, 1.0] {
-        s.band(g, 0.994 * side, 1.098 * side, if alt == 1 { SNOW } else { PINK });
-        s.band(g, 0.941 * side, 0.965 * side, if dark { AQUA } else { GOLD });
+        let kerb = match course {
+            Course::Coast => {
+                if alt == 1 {
+                    SNOW
+                } else {
+                    PINK
+                }
+            }
+            Course::Harbor => {
+                if alt == 1 {
+                    rgb(0xbb2d87)
+                } else {
+                    rgb(0x512864)
+                }
+            }
+            Course::Alpine => {
+                if alt == 1 {
+                    rgb(0x2c87d9)
+                } else {
+                    SNOW
+                }
+            }
+        };
+        s.band(g, 0.994 * side, 1.098 * side, kerb);
+        s.band(g, 0.941 * side, 0.965 * side, if dark || city { AQUA } else { GOLD });
         if alt == 1 {
-            s.band(g, 0.316 * side, 0.348 * side, if dark { rgb(0xbecefc) } else { SNOW });
+            s.band(g, 0.316 * side, 0.348 * side, if dark || city { rgb(0xbecefc) } else { SNOW });
         }
     }
     if id == 0 || id == track::COUNT - 1 {
@@ -93,8 +139,33 @@ pub fn asphalt(g: &mut Gfx, s: &Roadside, id: usize, course: Course) {
     }
 }
 
-fn rail(g: &mut Gfx, s: &Roadside, side: f32, id: usize) {
+fn rail(g: &mut Gfx, s: &Roadside, side: f32, id: usize, course: Course) {
     let e = 1.425 * side;
+    if course != Course::Coast {
+        // The shader-level rail: a kerb strip, a dark wall, a lit stripe at the top and one at the foot.
+        let night = course == Course::Harbor;
+        let shine = if night {
+            if side < 0.0 {
+                AQUA
+            } else {
+                rgb(0xff539f)
+            }
+        } else {
+            rgb(0xe0fbff)
+        };
+        s.band(g, 1.09 * side, e, if night { rgb(0x302656) } else { rgb(0xbacdec) });
+        s.wall(g, e, 0.0, 0.27, if night { rgb(0x180f36) } else { rgb(0x586994) });
+        s.wall(g, e, 0.66, 0.77, INK);
+        g.stroke(s.a.at(e, 0.79), s.b.at(e, 0.79), shine);
+        g.stroke(s.a.at(e, 0.28), s.b.at(e, 0.28), shine);
+        s.crossbar(g, e - 0.019, e + 0.019, 0.0, 0.88, INK);
+        if s.a.mid.z < 50.0 {
+            let k = s.a.at(e, 0.83);
+            g.stroke(k, k + s.a.up * 0.14, shine);
+            g.stroke(s.a.at(e, 0.66), s.b.at(e, 0.27), if night { rgb(0x383272) } else { rgb(0x744565) });
+        }
+        return;
+    }
     s.wall(g, e, 0.0, 0.76, if id & 1 == 1 { rgb(0x3c3a5b) } else { rgb(0x5c5472) });
     s.wall(g, e, 0.54, 0.68, if id & 1 == 1 { rgb(0x40dce9) } else { rgb(0x7cfaf5) });
     s.band_at(g, e, 1.49 * side, rgb(0xe0c4ce), 0.76);
@@ -115,7 +186,11 @@ pub fn viaduct(g: &mut Gfx, s: &Roadside, id: usize, course: Course) {
         }
     };
     let tower = k == 0 || k == 16;
-    let (sunbeam, steel, shade) = (rgb(0xff9157), rgb(0xcb3153), rgb(0x852751));
+    let (sunbeam, steel, shade) = match course {
+        Course::Coast => (rgb(0xff9157), rgb(0xcb3153), rgb(0x852751)),
+        Course::Harbor => (AQUA, rgb(0xbb399a), rgb(0x462372)),
+        Course::Alpine => (SNOW, rgb(0x4270a1), rgb(0x263e65)),
+    };
     if tower {
         // A single slanted strip of shade below each tower.
         g.face(s.a.on(-1.41), s.a.on(1.38), s.b.on(0.98), s.b.on(0.46), rgb(0x302650));
@@ -136,7 +211,7 @@ pub fn viaduct(g: &mut Gfx, s: &Roadside, id: usize, course: Course) {
             s.crossbar(g, inner, outer, 13.4, 0.28, SNOW);
             g.face(s.a.at(inner, 6.4), s.a.at(inner, 7.4), s.a.at(side * 0.72, 10.3), s.a.at(side * 0.51, 10.3), steel);
         }
-        rail(g, s, side, id);
+        rail(g, s, side, id, course);
     }
     if tower {
         s.band_at(g, -1.35, 1.35, shade, 9.25);
@@ -168,6 +243,11 @@ pub fn gallery(g: &mut Gfx, s: &Roadside, id: usize, course: Course) {
         s.band_at(g, 0.28, 0.78, lamp, 6.235);
     }
     if !course.tunnel(track::wrap(id as i32 - 1)) {
+        match course {
+            Course::Coast => {}
+            Course::Harbor => road_harbor::portal(g, &s.a),
+            Course::Alpine => road_alpine::ridge_portal(g, &s.a),
+        }
         s.crossbar(g, -2.2, 2.2, 6.25, 2.2, stone);
         s.crossbar(g, -2.25, 2.25, 8.3, 0.27, lit);
         s.crossbar(g, -1.0, 1.0, 6.25, 0.22, AQUA);
@@ -231,18 +311,10 @@ fn cliff(g: &mut Gfx, s: &Roadside, id: usize) {
     }
 }
 
-/// The scenery of a section: cliffs, signs before the bends, posts and palm trees.
-pub fn verge(g: &mut Gfx, s: &Roadside, id: usize, track: &Track, detail: &Detail) {
-    let k = id & 127;
-    if (75..100).contains(&k) {
-        cliff(g, s, id);
-    }
-    if s.a.mid.z < 1.9 {
-        return;
-    }
+/// A chevron on the outside of a bend that is coming, every third section.
+fn chevron(g: &mut Gfx, s: &Roadside, id: usize, track: &Track) {
     let turn = track.at(id as i32 + 1).bend;
     if id.is_multiple_of(3) && turn.abs() > if turn > 0.0 { 0.05 } else { 0.024 } {
-        // a chevron on the outside of the bend
         let side = if turn > 0.0 { -1.0f32 } else { 1.0 };
         let e = side * 1.34;
         s.crossbar(g, e - 0.018, e + 0.018, 0.0, 0.62, INK);
@@ -252,6 +324,40 @@ pub fn verge(g: &mut Gfx, s: &Roadside, id: usize, track: &Track, detail: &Detai
         g.face(vv(-0.10, 0.74), vv(-0.006, 0.74), vv(0.10, 1.34), vv(0.006, 1.34), INK);
         g.face(vv(0.006, 1.34), vv(0.10, 1.34), vv(-0.006, 1.96), vv(-0.10, 1.96), INK);
     }
+}
+
+/// The scenery of a section on the night harbour or the snowy pass: the original's roadside, then the chevron.
+fn verge_other(g: &mut Gfx, s: &Roadside, id: usize, track: &Track) {
+    match track.course {
+        Course::Harbor => {
+            road_harbor::glass_towers(g, s, id);
+            road_harbor::roadside(g, s, id);
+        }
+        _ => road_alpine::roadside(g, s, id, track),
+    }
+    if s.a.mid.z < 1.9 {
+        return;
+    }
+    chevron(g, s, id, track);
+    if track.course == Course::Harbor && id.is_multiple_of(4) {
+        road_harbor::beacon(g, s, -1.0);
+        road_harbor::beacon(g, s, 1.0);
+    }
+}
+
+/// The scenery of a section: cliffs, signs before the bends, posts and palm trees.
+pub fn verge(g: &mut Gfx, s: &Roadside, id: usize, track: &Track, detail: &Detail) {
+    if track.course != Course::Coast {
+        return verge_other(g, s, id, track);
+    }
+    let k = id & 127;
+    if (75..100).contains(&k) {
+        cliff(g, s, id);
+    }
+    if s.a.mid.z < 1.9 {
+        return;
+    }
+    chevron(g, s, id, track);
     if id % 4 == 1 {
         for i in [-1.0f32, 1.0] {
             let e = i * 1.18;
@@ -287,10 +393,73 @@ pub fn section(g: &mut Gfx, s: &Roadside, id: usize, track: &Track, detail: &Det
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::frame::Frame;
+    use zeroutrun_core::{Game, Settings, COURSES};
+
+    fn lum(c: Color) -> u32 {
+        u32::from(c >> 11) + u32::from((c >> 5) & 63) / 2 + u32::from(c & 31)
+    }
 
     #[test]
     fn the_tarmac_gets_lighter_with_distance() {
-        let lum = |c: Color| u32::from(c >> 11) + u32::from((c >> 5) & 63) / 2 + u32::from(c & 31);
-        assert!(lum(pavement(false, 3, 0)) > lum(pavement(false, 0, 0)));
+        assert!(lum(pavement(Course::Coast, false, 3, 0)) > lum(pavement(Course::Coast, false, 0, 0)));
+        for course in COURSES {
+            assert!(lum(pavement(course, false, 3, 1)) > lum(pavement(course, false, 0, 1)), "{course:?}");
+        }
+    }
+
+    #[test]
+    fn each_circuit_has_its_own_tarmac_and_kerbs() {
+        for far in 0..4 {
+            for alt in 0..2 {
+                let (coast, harbor, alpine) = (
+                    pavement(Course::Coast, false, far, alt),
+                    pavement(Course::Harbor, false, far, alt),
+                    pavement(Course::Alpine, false, far, alt),
+                );
+                assert!(coast != harbor && coast != alpine && harbor != alpine);
+                // the harbour is the darkest at night, the pass the lightest
+                assert!(lum(harbor) < lum(coast) && lum(coast) < lum(alpine), "{far} {alt}");
+            }
+        }
+        // inside a tunnel the three are the same unlit pavement
+        assert_eq!(pavement(Course::Harbor, true, 0, 0), pavement(Course::Alpine, true, 3, 0));
+        assert_ne!(TREADS[0], TREADS[1]);
+        assert_ne!(EDGES[0], EDGES[1]);
+        assert_ne!(EDGES[1], EDGES[2]);
+    }
+
+    #[test]
+    fn every_circuit_draws_its_whole_lap_on_both_frames() {
+        for course in COURSES {
+            let mut game = Game::new(Settings { course, ..Settings::default() });
+            for (w, h) in [(320, 170), (320, 240)] {
+                let mut f = Frame::new(w, h);
+                for step in 0..track::COUNT {
+                    game.race.dist = step as f32 * track::SEGMENT + 1.7;
+                    crate::scene::render_world(&mut f, &game);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn the_circuits_draw_in_their_own_colours_beside_the_road() {
+        // plain stretches of road: no viaduct and no tunnel in view
+        let paint = |course: Course, dist: f32| {
+            let mut game = Game::new(Settings { course, ..Settings::default() });
+            game.race.dist = dist;
+            let mut f = Frame::new(320, 170);
+            crate::scene::render_world(&mut f, &game);
+            f
+        };
+        let grass = [rgb(0x108878), rgb(0x167968), rgb(0x1c9d87), rgb(0x18917f)];
+        let green = |c: Color| grass.contains(&c);
+        let coast = paint(Course::Coast, 100.0);
+        let harbor = paint(Course::Harbor, 250.0);
+        let alpine = paint(Course::Alpine, 150.0);
+        let n = |f: &Frame| f.pixels().iter().filter(|&&c| green(c)).count();
+        assert!(n(&coast) > 1000, "the coast is green: {}", n(&coast));
+        assert!(n(&harbor) == 0 && n(&alpine) == 0, "no grass at the harbour or the pass: {} {}", n(&harbor), n(&alpine));
     }
 }

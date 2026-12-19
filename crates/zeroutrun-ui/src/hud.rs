@@ -132,7 +132,10 @@ fn garage(f: &mut Frame, game: &Game, w: &Words) {
     let labels = [w.track, w.paint, w.stats];
     let paint = usize::from(game.settings.paint) % PAINT_NAMES.len();
     let values = [game.settings.course.name(), PAINT_NAMES[paint], if game.settings.telemetry { w.on } else { w.off }];
-    let (px, py, pw) = (4, 4, 133.max(width(w.new_race, 1) + 24).min(f.w / 2 + 10));
+    // wide enough for the longest circuit name between its two arrows
+    let value_x = 10 + width("PEINTURE", 1) + 8;
+    let widest_name = zeroutrun_core::COURSES.iter().map(|c| width(c.name(), 1)).max().unwrap_or(0);
+    let (px, py, pw) = (4, 4, 133.max(value_x + widest_name + 16).min(f.w * 3 / 5));
     f.rect(px, py, pw, 107, DEEP);
     f.rect(px, py, pw, 2, PINK);
     text(f, 11, 10, w.garage, SNOW, 2, true);

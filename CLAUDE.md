@@ -1,12 +1,12 @@
 # ZerOutrun - working notes (created 2026-12-19)
 
-A port in Rust of the Sunset Coast circuit of Sunset Rush (gogoag, MIT, https://github.com/gogoag/sunset_rush) for the
+A port in Rust of three circuits of Sunset Rush (gogoag, MIT, https://github.com/gogoag/sunset_rush) for the
 CardputerZero. Read `../NOTES-2026-12-19.md` first (platform, family conventions), and `../ECRAN-EXTERNE-2026-12-19.md` for
 the external screen. The name is a wink to Sega's OutRun: no code, picture, sound or name of that game is used.
 
 ## Layout
 
-- `crates/zeroutrun-core`: `track` (the circuit and its formulas), `race` (state and one 10 ms step), `contact` (cars touching),
+- `crates/zeroutrun-core`: `course` (the three circuits: tunnels, viaducts, ids), `track` (a circuit and its formulas, per course), `race` (state and one 10 ms step), `contact` (cars touching),
   `game` (modes, the fixed clock, garage, cues), `settings` (the file), `keys`, `pilot` (a driver for tests, demos, benchmarks).
 - `crates/zeroutrun-ui`: `frame` (RGB565 frame and the fixed-point triangle rasteriser), `gfx` (3D faces, near-plane clip),
   `pose` (chase camera, road sections), `sky`, `road` (tarmac, rails, viaduct, tunnel, cliffs, palms), `car`, `hud` (title,
@@ -58,6 +58,18 @@ Soak test of the real loop on a PC, with a plain file for the framebuffer:
   player left behind.
 - Run on the device (rev1 to rev4): the built-in screen, the keyboard, the sound (`pacat`, since rev3), 30 fps at 7 % CPU.
   The owner has asked for the layout A/F steer, O brake, P gas (done in rev3).
+
+## Hills and circuits (2026-12-19)
+
+- The Sunset Coast has new hills (`track::elevation`): found by a search over sums of three sines (7 crests, 24 m, 19 % at most,
+  maximising the road hidden behind a crest). `pose::CAMERA_FOLLOWS_SLOPE` = 0.42 (the original follows ~0.76): the car is seen to
+  climb and dive. The record file has `circuits=2`: times written without it (flat coast, 0.1.0) are dropped. **Judge on the device.**
+- `Course` {Coast, Harbor, Alpine}: heading and elevation per course in `track.rs`, tunnels and viaducts in `course.rs`, one record
+  per course (`best_<id>`), first line of the garage. Backdrops in `sky.rs` (`draw`, `draw_harbor`, `draw_alpine`); the road and its
+  scenery per course in `road.rs` (+ `road_harbor.rs`, `road_alpine.rs`), written by an agent from the original C++ (SHADER
+  geometry without optical effects). Solar Orbit (banked road in space) is not ported.
+- `--course coast|harbor|alpine` and `--dist METRES` for `--png`; `--course` for `--bench`. `/tmp/baseline-coast/check.sh` (made on
+  2026-12-19, not in the repo) compared the coast byte for byte before and after the work on the other circuits.
 
 ## External screen (2026-12-19)
 

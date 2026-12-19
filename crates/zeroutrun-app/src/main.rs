@@ -3,7 +3,7 @@
 //!
 //!   zeroutrun [--lang fr|en]
 //!   zeroutrun --png OUT.png [--scene NAME] [--at SECONDS] [--size WxH] [--lang fr|en] [--view dash|external] [--dist METRES] [--course coast|harbor|alpine]
-//!   zeroutrun --bench [--size WxH]
+//!   zeroutrun --bench [--size WxH] [--course coast|harbor|alpine]
 //!   zeroutrun --autoplay
 //!   zeroutrun --icon OUT.png [--small]
 //!
@@ -65,8 +65,8 @@ fn log_path() -> Option<PathBuf> {
 }
 
 /// Times the drawing of a lap on this machine: the scene, the conversion to bytes, nothing else.
-fn bench(w: i32, h: i32) {
-    let mut game = Game::new(Settings::default());
+fn bench(w: i32, h: i32, course: zeroutrun_core::Course) {
+    let mut game = Game::new(Settings { course, ..Settings::default() });
     game.tick(10, Keys(Keys::START));
     game.tick(10, Keys::NONE);
     let mut frame = Frame::new(w, h);
@@ -90,7 +90,13 @@ fn bench(w: i32, h: i32) {
             n += 1;
         }
     }
-    println!("{w}x{h}: draw {:?} on average, {:?} at worst over {n} pictures; to bytes {:?}", draw / n, worst, convert / (44_000 / 33));
+    println!(
+        "{} {w}x{h}: draw {:?} on average, {:?} at worst over {n} pictures; to bytes {:?}",
+        course.name(),
+        draw / n,
+        worst,
+        convert / (44_000 / 33)
+    );
     println!("budget at 30 pictures a second: {FRAME:?}");
 }
 
@@ -121,7 +127,9 @@ fn main() {
     let lang = Lang::from_code(&arg_value(&args, "--lang").unwrap_or_else(|| std::env::var("LANG").unwrap_or_default()));
     if args.iter().any(|a| a == "--bench") {
         let (w, h) = size(&args);
-        return bench(w, h);
+        let course =
+            zeroutrun_core::COURSES.into_iter().find(|c| Some(c.id()) == arg_value(&args, "--course").as_deref()).unwrap_or_default();
+        return bench(w, h, course);
     }
     if let Some(out) = arg_value(&args, "--icon") {
         return icon(Path::new(&out), args.iter().any(|a| a == "--small"));

@@ -11,6 +11,8 @@ pub mod gfx;
 pub mod hud;
 pub mod pose;
 pub mod road;
+pub mod road_alpine;
+pub mod road_harbor;
 pub mod scene;
 pub mod sky;
 pub mod text;
