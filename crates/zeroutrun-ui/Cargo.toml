@@ -7,6 +7,8 @@ license.workspace = true
 description = "Software renderer of ZerOutrun: a 16-bit frame of any size, the road in 3D, the car, the sky and the HUD"
 
 [dependencies]
+ab_glyph = "0.2"
+memmap2 = "0.9"
 zeroutrun-core = { path = "../zeroutrun-core" }
 zerostack-cardputer3d.workspace = true
 

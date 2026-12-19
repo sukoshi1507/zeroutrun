@@ -93,24 +93,25 @@ fn minimap(f: &mut Frame, game: &Game, cx: i32, cy: i32, preview: bool) {
     f.dot(me.x, me.y, 0xffff);
 }
 
-fn banner(f: &mut Frame, s: &str, fg: Color) {
-    let n = width(s, 1) + 20;
+fn banner(f: &mut Frame, s: &str, fg: Color, lang: Lang) {
+    let n = width(s, 1, lang) + 20;
     let y = f.h * 25 / 135;
     slash_box(f, f.w / 2 - n / 2, y, n, 13, INK);
-    centered(f, f.w / 2, y + 3, s, fg, 1);
+    centered(f, f.w / 2, y + 3, s, fg, 1, lang);
 }
 
-fn garage(f: &mut Frame, game: &Game, w: &Words) {
+fn garage(f: &mut Frame, game: &Game, w: &Words, lang: Lang) {
     let labels = [w.track, w.paint, w.stats];
     let paint = usize::from(game.settings.paint) % PAINT_NAMES.len();
     let values = [game.settings.course.name(), PAINT_NAMES[paint], if game.settings.telemetry { w.on } else { w.off }];
-    // wide enough for the longest circuit name between its two arrows
-    let value_x = 10 + width("PEINTURE", 1) + 8;
-    let widest_name = zeroutrun_core::COURSES.iter().map(|c| width(c.name(), 1)).max().unwrap_or(0);
+    // wide enough for the longest label (and for PEINTURE in the Latin languages) between its two arrows
+    let label_w = labels.iter().map(|l| width(l, 1, lang)).max().unwrap_or(0).max(width("PEINTURE", 1, lang));
+    let value_x = 10 + label_w + 8;
+    let widest_name = zeroutrun_core::COURSES.iter().map(|c| width(c.name(), 1, lang)).max().unwrap_or(0);
     let (px, py, pw) = (4, 4, 133.max(value_x + widest_name + 16).min(f.w * 3 / 5));
     f.rect(px, py, pw, 107, DEEP);
     f.rect(px, py, pw, 2, PINK);
-    text(f, 11, 10, w.garage, SNOW, 2, true);
+    text(f, 11, 10, w.garage, SNOW, 2, true, lang);
     for i in 0..3 {
         slash_box(f, pw - 30 + i * 9, 10, 8, 13, [PINK, GOLD, AQUA][i as usize]);
     }
@@ -119,55 +120,56 @@ fn garage(f: &mut Frame, game: &Game, w: &Words) {
         let hot = i == game.selection;
         let fg = if hot { DEEP } else { SNOW };
         f.rect(7, y, pw - 6, 14, if hot { AQUA } else { PANEL });
-        text(f, 10, y + 4, labels[i], if hot { DEEP } else { MUTED }, 1, false);
-        let vx = 10 + width("PEINTURE", 1) + 8;
+        text(f, 10, y + 4, labels[i], if hot { DEEP } else { MUTED }, 1, false, lang);
+        let vx = value_x;
         if hot {
             f.tri(P { x: vx - 4, y: y + 3 }, P { x: vx - 4, y: y + 11 }, P { x: vx - 8, y: y + 7 }, DEEP);
             f.tri(P { x: 7 + pw - 12, y: y + 3 }, P { x: 7 + pw - 12, y: y + 11 }, P { x: 7 + pw - 8, y: y + 7 }, DEEP);
         }
-        text(f, vx, y + 4, values[i], fg, 1, false);
+        text(f, vx, y + 4, values[i], fg, 1, false, lang);
         if i == 1 {
             slash_box(f, pw - 32, y + 2, 21, 10, DEEP);
             slash_box(f, pw - 30, y + 3, 17, 8, PAINT_SWATCH[paint]);
         }
     }
-    text(f, 11, 98, w.row_hint, MUTED, 1, false);
-    text(f, 11 + width(w.row_hint, 1) + 12, 98, w.select_hint, GOLD, 1, false);
+    text(f, 11, 98, w.row_hint, MUTED, 1, false, lang);
+    text(f, 11 + width(w.row_hint, 1, lang) + 12, 98, w.select_hint, GOLD, 1, false, lang);
     let (mx, mw) = (pw + 11, f.w - pw - 15);
     f.rect(mx, 4, mw, 53, DEEP);
     f.rect(mx, 4, mw, 2, AQUA);
     minimap(f, game, mx + mw / 2, 28, true);
-    text(f, mx + 6, 46, w.best, GOLD, 1, false);
+    text(f, mx + 6, 46, w.best, GOLD, 1, false, lang);
     let best = if game.settings.best_here() > 0 { clock(game.settings.best_here()) } else { "--:--.--".to_owned() };
-    right_aligned(f, mx + mw - 6, 46, &best, SNOW, 1);
+    right_aligned(f, mx + mw - 6, 46, &best, SNOW, 1, lang);
     let by = f.h - 18;
     f.rect(0, by, f.w, 18, DEEP);
-    text(f, 8, by + 6, w.c_back, MUTED, 1, false);
-    text(f, 12 + width(w.c_back, 1) + 6, by + 6, w.three_laps, AQUA, 1, false);
+    text(f, 8, by + 6, w.c_back, MUTED, 1, false, lang);
+    text(f, 12 + width(w.c_back, 1, lang) + 6, by + 6, w.three_laps, AQUA, 1, false, lang);
     let label = if game.can_resume() { w.resume } else { w.new_race };
-    let bw = width(label, 1) + 28;
+    let bw = width(label, 1, lang) + 28;
     slash_box(f, f.w - bw - 4, by + 2, bw, 14, GOLD);
-    text(f, f.w - bw + 8, by + 6, label, DEEP, 1, false);
+    text(f, f.w - bw + 8, by + 6, label, DEEP, 1, false, lang);
 }
 
 fn race_hud(f: &mut Frame, game: &Game, w: &Words, info: Info) {
     let r = &game.race;
     let h = f.h;
+    let lang = info.lang;
     if info.external {
         blind_spots(f, game);
         return;
     }
     slash_box(f, -5, 0, 53, 20, INK);
-    text(f, 4, 3, &format!("{}/{}", r.rank, 1 + RIVALS), GOLD, 2, true);
+    text(f, 4, 3, &format!("{}/{}", r.rank, 1 + RIVALS), GOLD, 2, true, lang);
     let lap = format!("{} {}/{}", w.lap, r.lap, LAPS);
-    let lw = width(&lap, 1) + 14;
+    let lw = width(&lap, 1, lang) + 14;
     slash_box(f, 44, 0, lw, 13, INK);
-    text(f, 48, 3, &lap, SNOW, 1, false);
+    text(f, 48, 3, &lap, SNOW, 1, false, lang);
     slash_box(f, f.w - 58, 0, 64, 13, INK);
-    text(f, f.w - 51, 3, &clock(r.elapsed), SNOW, 1, false);
+    text(f, f.w - 51, 3, &clock(r.elapsed), SNOW, 1, false, lang);
     slash_box(f, -7, h - 32, 80, 32, INK);
-    text(f, 4, h - 28, &format!("{:03}", (r.speed * 3.6 + 0.5) as i32), SNOW, 2, true);
-    text(f, 42, h - 21, "KM/H", GOLD, 1, false);
+    text(f, 4, h - 28, &format!("{:03}", (r.speed * 3.6 + 0.5) as i32), SNOW, 2, true, lang);
+    text(f, 42, h - 21, "KM/H", GOLD, 1, false, lang);
     for i in 0..12 {
         let lit = (i as f32) < r.charge * 12.0;
         slash_box(
@@ -191,12 +193,12 @@ fn race_hud(f: &mut Frame, game: &Game, w: &Words, info: Info) {
     blind_spots(f, game);
     if game.settings.telemetry {
         let s = format!("{:02}FPS {:2}.{}MS", info.fps % 100, info.draw_us / 1000, (info.draw_us / 100) % 10);
-        let bw = width(&s, 1) + 16;
+        let bw = width(&s, 1, lang) + 16;
         slash_box(f, f.w / 2 - bw / 2, 0, bw, 13, INK);
-        text(f, f.w / 2 - bw / 2 + 6, 3, &s, AQUA, 1, false);
+        text(f, f.w / 2 - bw / 2 + 6, 3, &s, AQUA, 1, false, lang);
     }
     if r.muted {
-        text(f, 5, 23, w.mute, INK, 1, false);
+        text(f, 5, 23, w.mute, INK, 1, false, lang);
     }
 }
 
@@ -225,27 +227,27 @@ fn blind_spots(f: &mut Frame, game: &Game) {
     }
 }
 
-fn results(f: &mut Frame, game: &Game, w: &Words) {
+fn results(f: &mut Frame, game: &Game, w: &Words, lang: Lang) {
     let r = &game.race;
     let (bw, bh) = (182.min(f.w - 20), 118.min(f.h - 10));
     let (x, y) = ((f.w - bw) / 2, (f.h - bh) / 2);
     slash_box(f, x, y, bw, bh, INK);
     slash_box(f, x + 21, y, bw - 29, 4, PINK);
-    centered(f, f.w / 2, y + 10, &format!("{} {}/{}", w.finish, r.rank, 1 + RIVALS), GOLD, 2);
+    centered(f, f.w / 2, y + 10, &format!("{} {}/{}", w.finish, r.rank, 1 + RIVALS), GOLD, 2, lang);
     let (lx, vx) = (x + 31, x + 104);
     for (i, time) in r.lap_time.iter().enumerate() {
-        text(f, lx, y + 32 + i as i32 * 11, &format!("{} {}", w.lap, i + 1), rgb(0xb39cd7), 1, false);
-        text(f, vx, y + 32 + i as i32 * 11, &clock(*time), SNOW, 1, false);
+        text(f, lx, y + 32 + i as i32 * 11, &format!("{} {}", w.lap, i + 1), rgb(0xb39cd7), 1, false, lang);
+        text(f, vx, y + 32 + i as i32 * 11, &clock(*time), SNOW, 1, false, lang);
     }
     f.rect(lx - 1, y + 65, 121, 1, rgb(0x524576));
-    text(f, lx, y + 71, w.total, GOLD, 1, false);
-    text(f, vx, y + 71, &clock(r.elapsed), GOLD, 1, false);
-    text(f, lx, y + 83, if r.record { w.new_best } else { w.best }, AQUA, 1, false);
-    text(f, vx, y + 83, &clock(r.best), AQUA, 1, false);
-    centered(f, f.w / 2, y + 101, w.results_hint, SNOW, 1);
+    text(f, lx, y + 71, w.total, GOLD, 1, false, lang);
+    text(f, vx, y + 71, &clock(r.elapsed), GOLD, 1, false, lang);
+    text(f, lx, y + 83, if r.record { w.new_best } else { w.best }, AQUA, 1, false, lang);
+    text(f, vx, y + 83, &clock(r.best), AQUA, 1, false, lang);
+    centered(f, f.w / 2, y + 101, w.results_hint, SNOW, 1, lang);
 }
 
-fn pause(f: &mut Frame, w: &Words) {
+fn pause(f: &mut Frame, w: &Words, lang: Lang) {
     let lines = [
         (w.help_gas, SNOW),
         (w.help_steer, SNOW),
@@ -255,49 +257,49 @@ fn pause(f: &mut Frame, w: &Words) {
         (w.help_resume, GOLD),
     ];
     // wide enough for the longest line, whatever the language
-    let widest = lines.iter().map(|(s, _)| width(s, 1)).max().unwrap_or(0);
+    let widest = lines.iter().map(|(s, _)| width(s, 1, lang)).max().unwrap_or(0);
     let (bw, bh) = ((widest + 30).max(170).min(f.w - 6), 105);
     let (x, y) = ((f.w - bw) / 2, ((f.h - bh) / 2).max(8));
     slash_box(f, x, y, bw, bh, INK);
     let cx = f.w / 2;
-    centered(f, cx, y + 7, w.paused, GOLD, 2);
+    centered(f, cx, y + 7, w.paused, GOLD, 2, lang);
     for (i, (s, c)) in lines.into_iter().enumerate() {
-        centered(f, cx, y + 29 + i as i32 * 12, s, c, 1);
+        centered(f, cx, y + 29 + i as i32 * 12, s, c, 1, lang);
     }
 }
 
 /// The banner of the moment, if any.
-fn banners(f: &mut Frame, game: &Game, w: &Words) {
+fn banners(f: &mut Frame, game: &Game, w: &Words, lang: Lang) {
     let r = &game.race;
     let lap = format!("{} {}", w.lap, r.lap);
     if r.hit > 0 {
-        banner(f, w.impact, PINK);
+        banner(f, w.impact, PINK, lang);
     } else if r.side.abs() > 1.0 {
-        banner(f, w.off_road, GOLD);
+        banner(f, w.off_road, GOLD, lang);
     } else if r.elapsed < 900 {
-        banner(f, w.go, AQUA);
+        banner(f, w.go, AQUA, lang);
     } else if r.message > 0 {
-        banner(f, if r.lap == LAPS { w.final_lap } else { &lap }, GOLD);
+        banner(f, if r.lap == LAPS { w.final_lap } else { &lap }, GOLD, lang);
     } else if r.boost {
-        banner(f, w.boost, AQUA);
+        banner(f, w.boost, AQUA, lang);
     } else if r.elapsed < 3800 {
-        banner(f, w.boost_hint, SNOW);
+        banner(f, w.boost_hint, SNOW, lang);
     }
 }
 
-fn staging(f: &mut Frame, game: &Game, w: &Words) {
+fn staging(f: &mut Frame, game: &Game, w: &Words, lang: Lang) {
     let n = (3 - game.race.timer / 1000).min(3);
     let cx = f.w / 2;
     let y = f.h * 22 / 135;
     slash_box(f, cx - 19, y, 38, 36, INK);
-    centered(f, cx, y + 4, &n.to_string(), GOLD, 4);
-    let bw = (width(w.grid_hint, 1) + 24).min(f.w);
+    centered(f, cx, y + 4, &n.to_string(), GOLD, 4, lang);
+    let bw = (width(w.grid_hint, 1, lang) + 24).min(f.w);
     slash_box(f, cx - bw / 2, f.h * 69 / 135, bw, 13, INK);
-    centered(f, cx, f.h * 69 / 135 + 3, w.grid_hint, SNOW, 1);
+    centered(f, cx, f.h * 69 / 135 + 3, w.grid_hint, SNOW, 1, lang);
 }
 
 /// The question and the messages about the external screen, on the built-in one.
-pub(crate) fn ext_note(f: &mut Frame, note: ExtNote, w: &Words) {
+pub(crate) fn ext_note(f: &mut Frame, note: ExtNote, w: &Words, lang: Lang) {
     let (lines, colour): (Vec<String>, Color) = match note {
         ExtNote::None => return,
         ExtNote::Starting => (vec![w.ext_starting.into()], AQUA),
@@ -307,36 +309,37 @@ pub(crate) fn ext_note(f: &mut Frame, note: ExtNote, w: &Words) {
         ExtNote::Lost => (vec![w.ext_lost.into()], PINK),
         ExtNote::Back => (vec![w.ext_back.into()], SNOW),
     };
-    let widest = lines.iter().map(|l| width(l, 1)).max().unwrap_or(0);
+    let widest = lines.iter().map(|l| width(l, 1, lang)).max().unwrap_or(0);
     let (bw, bh) = (widest + 30, 13 * lines.len() as i32 + 8);
     let (x, y) = ((f.w - bw) / 2, (f.h - bh) / 2);
     slash_box(f, x, y, bw, bh, INK);
     for (i, l) in lines.iter().enumerate() {
-        centered(f, f.w / 2, y + 6 + i as i32 * 13, l, if i == 0 { colour } else { SNOW }, 1);
+        centered(f, f.w / 2, y + 6 + i as i32 * 13, l, if i == 0 { colour } else { SNOW }, 1, lang);
     }
 }
 
 /// Draws the overlay of the current mode.
 pub fn overlay(f: &mut Frame, game: &Game, info: Info) {
     let w = info.lang.words();
+    let lang = info.lang;
     match game.race.mode {
-        Mode::Title => crate::title::draw(f, game, info.lang),
-        Mode::Garage => garage(f, game, w),
-        Mode::Results => results(f, game, w),
+        Mode::Title => crate::title::draw(f, game, lang),
+        Mode::Garage => garage(f, game, w, lang),
+        Mode::Results => results(f, game, w, lang),
         Mode::Staging => {
             race_hud(f, game, w, info);
-            staging(f, game, w);
+            staging(f, game, w, lang);
         }
         Mode::Paused => {
             race_hud(f, game, w, info);
-            pause(f, w);
+            pause(f, w, lang);
         }
         Mode::Racing => {
             race_hud(f, game, w, info);
-            banners(f, game, w);
+            banners(f, game, w, lang);
         }
     }
-    ext_note(f, info.ext, w);
+    ext_note(f, info.ext, w, lang);
 }
 
 #[cfg(test)]

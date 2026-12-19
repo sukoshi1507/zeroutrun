@@ -107,8 +107,15 @@ mod tests {
 
     #[test]
     fn it_round_trips() {
-        let s =
-            Settings { paint: 3, telemetry: true, lang: Some("ja".into()), course: Course::Alpine, best: [83_450, 0, 91_000, 70_000], external: true, ext_confirmed: true };
+        let s = Settings {
+            paint: 3,
+            telemetry: true,
+            lang: Some("ja".into()),
+            course: Course::Alpine,
+            best: [83_450, 0, 91_000, 70_000],
+            external: true,
+            ext_confirmed: true,
+        };
         assert_eq!(Settings::parse(&s.render()), s);
     }
 

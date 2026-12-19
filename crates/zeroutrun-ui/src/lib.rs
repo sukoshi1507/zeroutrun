@@ -5,6 +5,7 @@
 //! The code is a port of Sunset Rush by gogoag (MIT), see `THIRD_PARTY.md`.
 
 pub mod car;
+pub mod cjk;
 pub mod dash;
 pub mod effects;
 pub mod frame;

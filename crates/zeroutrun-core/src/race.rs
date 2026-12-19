@@ -3,10 +3,10 @@
 
 use crate::contact::resolve_contacts;
 use crate::game::Cue;
-use crate::orbit;
 use crate::keys::Keys;
-use crate::{limit, mix};
+use crate::orbit;
 use crate::track::{self, Track, LENGTH, SEGMENT};
+use crate::{limit, mix};
 
 pub const LAPS: usize = 3;
 pub const RIVALS: usize = 5;

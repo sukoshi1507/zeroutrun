@@ -2,8 +2,8 @@
 //! Solar Orbit, the fourth circuit of Sunset Rush (MIT, gogoag): an oval ring in space, banked in its two bends, with cyan pads that
 //! give a few seconds of automatic boost. This file is the geometry and the rules of the pads; the picture is in `zeroutrun-ui`.
 
+use crate::limit;
 use crate::track::{wrap, TrackPoint, COUNT, SEGMENT};
-use crate::{limit, mix};
 
 /// The ring is an ellipse of this ratio between its long and short axes.
 const RATIO: f32 = 1.85;
@@ -61,7 +61,14 @@ pub fn build() -> Box<[TrackPoint; COUNT]> {
             let v = if k >= 2 { -z } else { z };
             let a = id as f32 * (2.0 * PI / COUNT as f32);
             let h = 4.2 * (2.0 * a - 0.45).sin() + 2.4 * (3.0 * a + 0.5).sin() - 1.6 * (4.0 * a).sin();
-            points[id] = TrackPoint { x: minor * (1.0 - u), y: h, z: minor * RATIO * v, dx: v / speed, dz: RATIO * u / speed, bend: interval * RATIO / (speed * speed * speed) };
+            points[id] = TrackPoint {
+                x: minor * (1.0 - u),
+                y: h,
+                z: minor * RATIO * v,
+                dx: v / speed,
+                dz: RATIO * u / speed,
+                bend: interval * RATIO / (speed * speed * speed),
+            };
         }
         t += interval / arc(t + 0.5 * interval / speed);
     }

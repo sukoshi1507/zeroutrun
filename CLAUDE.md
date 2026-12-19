@@ -44,8 +44,9 @@ Soak test of the real loop on a PC, with a plain file for the framebuffer:
 - **The renderer knows no screen size.** The lens scales with the width (the field of view stays that of the 240x135 original),
   the picture is anchored at the bottom, the HUD hangs on the edges. 320x240 (external screen) is tested; see below.
 - **Only the rows that changed** go to the framebuffer. The panel is on a SPI bus.
-- **Own 5x7 font**, no Noto: nothing to load, nothing to allocate. Hence French and English only (no accents, no Japanese or
-  Chinese): a decision to revisit if the family rule (four languages) is wanted here.
+- **Own 5x7 font** for Latin text (capitals, no accents); Japanese and Chinese go through `cjk.rs` (Noto Sans CJK Regular, memory-mapped
+  by `ab_glyph`, glyph cache, 9 px). Four languages since 2026-12-19 (F2 cycles, saved as `lang=`). Without the font file the CJK
+  characters are boxes: `fonts-noto-cjk` is only Recommended by the package.
 - **Sound** is a thread writing blocks 60 ms ahead of the clock to `pw-cat` (else `aplay`), as in ZeroFlipper. The engine is
   synthesised from the speed; the effects are the original's phrases. The player is started when there is something to hear.
 - Level of detail: only the lowest (the original's LITE) is ported. The original's HIGH, RAY FX and SHADER levels need a

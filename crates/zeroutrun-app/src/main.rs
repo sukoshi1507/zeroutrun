@@ -177,7 +177,7 @@ fn main() {
         screenshot::write_png(Path::new(&out), &frame.to_rgba(), w as u32, h as u32).unwrap_or_else(|e| fail(&e));
         return;
     }
-    run(lang, args.iter().any(|a| a == "--autoplay"));
+    run(lang, arg_value(&args, "--lang").is_some(), args.iter().any(|a| a == "--autoplay"));
 }
 
 /// The keys of the pilot of `--autoplay`: it starts every race and drives it.
@@ -218,7 +218,7 @@ fn note_of(ext: &ext::Ext, now: Instant) -> ExtNote {
 /// How often the dash of the built-in screen is redrawn while the game is on the external one: the bus is shared.
 const DASH_EVERY: Duration = Duration::from_millis(100);
 
-fn run(lang: Lang, autoplay: bool) {
+fn run(system_lang: Lang, lang_forced: bool, autoplay: bool) {
     let mut log = log::Log::open(log_path());
     gh0st::catch_signals();
     // before anything that starts a program: the link's descriptor must not be inherited
@@ -235,6 +235,11 @@ fn run(lang: Lang, autoplay: bool) {
     }
     let settings_file = settings_path();
     let settings = settings_file.as_deref().map(Settings::load).unwrap_or_default();
+    // `--lang` wins, then the language chosen with F2 and saved, then the system's
+    let mut lang = match (&settings.lang, lang_forced) {
+        (Some(code), false) => Lang::from_code(code),
+        _ => system_lang,
+    };
     log.line(&format!(
         "zeroutrun {} lang={lang:?} best={} output={} ext_confirmed={}",
         env!("CARGO_PKG_VERSION"),
@@ -300,6 +305,14 @@ fn run(lang: Lang, autoplay: bool) {
         for kp in &mut keypads {
             for ev in kp.poll() {
                 dirty = true;
+                // F2: the next language (English, French, Japanese, Chinese), kept for the next start
+                if ev.pressed && ev.key == input::Key::F2 {
+                    lang = lang.next();
+                    game.settings.lang = Some(lang.code().to_owned());
+                    save_pending = true;
+                    log.line(&format!("language: {}", lang.code()));
+                    continue;
+                }
                 if ev.pressed && ev.key == input::Key::PrintScreen {
                     // what the player sees: the game on the external screen, else the built-in one (which then shows the dash)
                     let pic = if external.is_on() { &big } else { &frame };
